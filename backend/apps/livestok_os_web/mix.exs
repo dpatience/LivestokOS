@@ -35,6 +35,7 @@ defmodule LivestokOsWeb.MixProject do
       {:livestok_os_ops, in_umbrella: true},
       {:livestok_os_ai, in_umbrella: true},
       {:livestok_os_agent, in_umbrella: true},
+      {:livestok_os_satellite, in_umbrella: true},
       {:phoenix, "~> 1.8.3"},
       {:phoenix_ecto, "~> 4.5"},
       {:phoenix_live_dashboard, "~> 0.8.3"},

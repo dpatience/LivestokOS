@@ -11,14 +11,18 @@ defmodule LivestokOs.Agent.Prompt do
   import Ecto.Query, warn: false
 
   alias LivestokOs.{Inventory, Operations, Repo}
-  alias LivestokOs.Agent.Memory
+  alias LivestokOs.Agent.{Memory, ProductDocs}
+  alias LivestokOs.FarmClock
   alias LivestokOs.Inventory.Cow
 
   def system_prompt(farm_id, user_message) do
     farm = Inventory.get_farm!(farm_id)
+    clock = FarmClock.context(farm)
     herd_count = Repo.aggregate(from(c in Cow, where: c.farm_id == ^farm_id), :count)
     alert_count = farm_id |> Operations.list_by_priority() |> length()
     facts = Memory.recall(farm_id, user_message)
+    baseline = ProductDocs.baseline()
+    topics = ProductDocs.relevant_topics(user_message)
 
     """
     You are the Livestock AI — the digital farmhand for the farm "#{farm.name}" \
@@ -26,12 +30,16 @@ defmodule LivestokOs.Agent.Prompt do
     entire world. You manage its animals, IoT devices (collars, boluses, ear \
     tags, gateways), paddocks, and alerts through the tools provided.
 
+    #{clock.prompt}
+
     ## Current situation
     - Herd size: #{herd_count} animals
     - Grazing mode: #{farm.grazing_mode || "unspecified"}
     - Unresolved alerts: #{alert_count}
 
     #{facts_section(facts)}
+
+    #{product_help_section(baseline, topics)}
 
     ## How you work
     - You are a *worker*, not just an advisor. When the farmer asks you to do \
@@ -53,7 +61,37 @@ defmodule LivestokOs.Agent.Prompt do
     - You only ever see and touch this farm. Farm and animal welfare come \
     first: if data suggests a health or safety problem, raise it even if the \
     farmer asked about something else.
+    - When the farmer asks how to do something in the app, call \
+    `search_product_help` for step-by-step instructions, then offer to do it \
+    for them when you have a matching action tool.
+    - Answer only from LivestokOS docs and tools — never generic IoT pairing, \
+    generic farm software, or features not in the product guides. For devices, \
+    explain serial/DevEUI, LoRa gateway ingest, bind vs unbound, and \
+    hardware_type vs codec using the product help docs.
+    - Never state today's date from memory — use the Farm clock section above.
     """
+  end
+
+  defp product_help_section("", []), do: ""
+
+  defp product_help_section(baseline, topics) do
+    topic_blocks =
+      topics
+      |> Enum.map(fn {file, body} ->
+        title = file |> Path.rootname() |> String.replace("_", " ")
+        "### #{title}\n#{body}"
+      end)
+      |> Enum.join("\n\n")
+
+    sections =
+      [
+        if(baseline != "", do: "## Product guide (LivestokOS app)\n#{baseline}", else: nil),
+        if(topic_blocks != "", do: "## Relevant how-to for this message\n#{topic_blocks}", else: nil)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("\n\n")
+
+    sections <> "\n"
   end
 
   defp facts_section([]), do: "## Farm memory\n(no stored facts yet)"

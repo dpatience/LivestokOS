@@ -39,4 +39,20 @@ defmodule LivestokOs.AI.ConfirmedCase do
     ])
     |> validate_required([:farm_id, :cow_id, :situation_summary])
   end
+
+  @doc """
+  JSON-safe map for API responses and retrieval sources.
+
+  Omits Ecto metadata, embeddings, and farm identifiers (stripped again in grounding).
+  """
+  def to_public_map(%__MODULE__{} = c) do
+    %{
+      id: c.id,
+      cow_id: c.cow_id,
+      situation_summary: c.situation_summary,
+      assistant_answer: c.assistant_answer,
+      confirmed_at: c.confirmed_at,
+      similarity_threshold: c.similarity_threshold
+    }
+  end
 end

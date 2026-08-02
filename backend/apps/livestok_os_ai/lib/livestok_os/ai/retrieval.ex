@@ -92,7 +92,7 @@ defmodule LivestokOs.AI.Retrieval do
 
     cross_farm =
       Enum.map(confirmed_cases, fn c ->
-        %{source: :confirmed_case, data: Map.from_struct(c)}
+        %{source: :confirmed_case, data: LivestokOs.AI.ConfirmedCase.to_public_map(c)}
       end)
 
     research_data =

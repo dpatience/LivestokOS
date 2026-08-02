@@ -6,8 +6,8 @@ defmodule LivestokOs.Agent.Tools.Read do
 
   import Ecto.Query, warn: false
 
-  alias LivestokOs.{Inventory, Operations, Paddocks, Repo, Reproduction, Scans}
-  alias LivestokOs.Agent.{Memory, Resolve, Tool}
+  alias LivestokOs.{Diary, FarmClock, Inventory, Operations, Paddocks, Repo, Reproduction, Scans}
+  alias LivestokOs.Agent.{Memory, ProductDocs, Resolve, Tool}
   alias LivestokOs.Agent.Tools.Serialize
   alias LivestokOs.DigitalTwin.CowProcess
   alias LivestokOs.Inventory.Cow
@@ -98,6 +98,24 @@ defmodule LivestokOs.Agent.Tools.Read do
         handler: &paddock_overview/2
       },
       %Tool{
+        name: "list_diary_entries",
+        description:
+          "Farmer field diary notes (handling, health, feed, reproduction, fence, general). Use for recent observations logged in the paddock.",
+        tier: :read,
+        parameters: %{
+          type: "object",
+          properties: %{
+            identifier: %{
+              type: "string",
+              description: "Optional cow ear tag, name, or id to filter notes for one animal"
+            },
+            limit: %{type: "integer", description: "Max entries (default 20)"}
+          },
+          required: []
+        },
+        handler: &list_diary_entries/2
+      },
+      %Tool{
         name: "list_reproduction_status",
         description:
           "Active gestations and upcoming dry-off schedules for the farm's breeding program.",
@@ -131,6 +149,24 @@ defmodule LivestokOs.Agent.Tools.Read do
           required: []
         },
         handler: &recall_facts/2
+      },
+      %Tool{
+        name: "search_product_help",
+        description:
+          "Search farmer-facing how-to documentation for using the LivestokOS app (pair devices, assign paddocks, alerts, herd, consult, Livestock AI). Use when the farmer asks how to do something in the app.",
+        tier: :read,
+        parameters: %{
+          type: "object",
+          properties: %{
+            query: %{
+              type: "string",
+              description: "What the farmer wants to learn (e.g. 'how to pair a collar')"
+            },
+            limit: %{type: "integer", description: "Max topics to return (default 3)"}
+          },
+          required: ["query"]
+        },
+        handler: &search_product_help/2
       }
     ]
   end
@@ -262,16 +298,58 @@ defmodule LivestokOs.Agent.Tools.Read do
     {:ok, %{paddocks: paddocks}}
   end
 
+  defp list_diary_entries(args, %{farm_id: farm_id}) do
+    limit = args["limit"] || 20
+    cow_id = resolve_cow_id(farm_id, args["identifier"])
+
+    entries =
+      farm_id
+      |> Diary.list_entries(cow_id: cow_id, limit: limit)
+      |> Enum.map(fn e ->
+        %{
+          id: e.id,
+          cow_id: e.cow_id,
+          cow_tag: e.cow && e.cow.tag_id,
+          category: e.category,
+          note: e.note,
+          recorded_at: Serialize.iso(e.recorded_at)
+        }
+      end)
+
+    {:ok, %{count: length(entries), entries: entries}}
+  end
+
+  defp resolve_cow_id(_farm_id, nil), do: nil
+  defp resolve_cow_id(_farm_id, ""), do: nil
+
+  defp resolve_cow_id(farm_id, identifier) do
+    case Resolve.animal(farm_id, identifier) do
+      {:ok, cow} -> cow.id
+      _ -> nil
+    end
+  end
+
   defp reproduction_status(_args, %{farm_id: farm_id}) do
+    farm = Inventory.get_farm!(farm_id)
+    today = FarmClock.today(farm)
+    clock = Map.take(FarmClock.context(farm), [:date, :time, :timezone, :iso])
+
     gestations =
       farm_id
       |> Reproduction.list_active_gestations()
       |> Enum.map(fn g ->
+        days = Date.diff(g.expected_calving_date, today)
+
         %{
           id: g.id,
           cow_id: g.cow_id,
+          cow_tag: g.cow && g.cow.tag_id,
+          cow_name: g.cow && g.cow.name,
           expected_calving_date: Serialize.iso(g.expected_calving_date),
-          status: g.status
+          status: to_string(g.status),
+          days_until_calving: days,
+          due_within_30_days: days >= 0 and days <= 30,
+          overdue: days < 0
         }
       end)
 
@@ -279,15 +357,26 @@ defmodule LivestokOs.Agent.Tools.Read do
       farm_id
       |> Reproduction.list_dry_off_schedules()
       |> Enum.map(fn d ->
+        days = Date.diff(d.scheduled_dry_off_date, today)
+
         %{
           id: d.id,
           cow_id: d.cow_id,
           scheduled_dry_off_date: Serialize.iso(d.scheduled_dry_off_date),
-          status: d.status
+          status: to_string(d.status),
+          days_until_dry_off: days
         }
       end)
 
-    {:ok, %{active_gestations: gestations, dry_off_schedules: dry_offs}}
+    due_soon = Enum.filter(gestations, & &1.due_within_30_days)
+
+    {:ok,
+     %{
+       farm_clock: clock,
+       active_gestations: gestations,
+       due_within_30_days: due_soon,
+       dry_off_schedules: dry_offs
+     }}
   end
 
   defp recent_scans(args, %{farm_id: farm_id}) do
@@ -315,6 +404,13 @@ defmodule LivestokOs.Agent.Tools.Read do
   defp recall_facts(args, %{farm_id: farm_id}) do
     facts = farm_id |> Memory.recall(args["query"]) |> Enum.map(&Serialize.fact/1)
     {:ok, %{facts: facts}}
+  end
+
+  defp search_product_help(args, _scope) do
+    query = args["query"] || ""
+    limit = args["limit"] || 3
+    results = ProductDocs.search(query, limit)
+    {:ok, %{query: query, count: length(results), topics: results}}
   end
 
   defp bound_devices(cow_id) do

@@ -49,7 +49,14 @@ defmodule LivestokOs.AI.LLMConfig do
   end
 
   def chat_model do
-    pick([env("LLM_CHAT_MODEL"), app(:llm_chat_model)]) ||
+    pick([
+      env("LLM_CHAT_MODEL"),
+      app(:llm_chat_model),
+      env("LLM_MODEL_NAME"),
+      app(:llm_model_name),
+      env("LLM_THINKING_MODEL"),
+      app(:llm_thinking_model)
+    ]) ||
       case api_style() do
         "anthropic" -> "claude-sonnet-4-20250514"
         _ -> "gpt-4o"
@@ -67,7 +74,9 @@ defmodule LivestokOs.AI.LLMConfig do
       env("LLM_THINKING_MODEL"),
       app(:llm_thinking_model),
       env("LLM_CHAT_MODEL"),
-      app(:llm_chat_model)
+      app(:llm_chat_model),
+      env("LLM_MODEL_NAME"),
+      app(:llm_model_name)
     ]) || default_thinking_model()
   end
 
@@ -103,6 +112,44 @@ defmodule LivestokOs.AI.LLMConfig do
 
   def embeddings_available? do
     configured?() and api_style() != "anthropic"
+  end
+
+  @doc "Runtime LLM configuration for admin dashboards (no secrets)."
+  def status do
+    %{
+      configured: configured?(),
+      chat_available: chat_configured?(),
+      embeddings_available: embeddings_available?(),
+      api_style: api_style(),
+      base_url: base_url(),
+      chat_model: chat_model(),
+      thinking_model: thinking_model(),
+      setup_hint: consult_setup_hint()
+    }
+  end
+
+  @doc "Optional live probe — one-token ping to verify the chat model responds."
+  def probe_chat do
+    if chat_configured?() do
+      client = Application.get_env(:livestok_os_ai, :llm_client, LivestokOs.AI.LLMClient)
+
+      case client.chat_completion(
+             [%{role: "user", content: "Reply with exactly: OK"}],
+             max_tokens: 8,
+             model: thinking_model()
+           ) do
+        {:ok, text} when is_binary(text) and text != "" ->
+          {:ok, %{reachable: true, sample: String.trim(text)}}
+
+        {:ok, _} ->
+          {:error, :empty_response}
+
+        {:error, reason} ->
+          {:error, reason}
+      end
+    else
+      {:error, :chat_not_configured}
+    end
   end
 
   defp default_thinking_model do

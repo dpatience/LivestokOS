@@ -31,7 +31,7 @@ defmodule LivestokOs.Umbrella.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test]
+      preferred_envs: [precommit: :test, "phx.server": :dev, "iex -S phx.server": :dev]
     ]
   end
 
@@ -39,6 +39,10 @@ defmodule LivestokOs.Umbrella.MixProject do
 
   defp aliases do
     [
+      # `mix do --app` runs only in livestok_os_web (unlike `mix cmd`, which fans out
+      # to every umbrella app and breaks relative --cd paths).
+      "phx.server": "do --app livestok_os_web -- phx.server",
+      "iex -S phx.server": "do --app livestok_os_web -- iex -S mix phx.server",
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": [
         "ecto.create",

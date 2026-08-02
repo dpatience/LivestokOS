@@ -49,6 +49,17 @@ defmodule LivestokOs.Satellite.SentinelHubProvider do
   }
   """
 
+  @doc """
+  Checks OAuth connectivity to Copernicus without requesting NDVI.
+  Returns `:ok` or `{:error, reason}`.
+  """
+  def probe do
+    case access_token() do
+      {:ok, _token} -> :ok
+      {:error, _} = err -> err
+    end
+  end
+
   @impl true
   def fetch_ndvi(paddock_id, geometry) do
     with {:ok, geojson} <- to_geojson(geometry),

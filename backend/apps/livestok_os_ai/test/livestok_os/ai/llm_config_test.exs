@@ -6,7 +6,7 @@ defmodule LivestokOs.AI.LLMConfigTest do
   setup do
     on_exit(fn ->
       for key <-
-            ~w(LLM_API_KEY LLM_API_BASE_URL LLM_API_STYLE LLM_CHAT_MODEL LLM_THINKING_MODEL OPENAI_API_KEY CURSOR_API_KEY CURSOR_API_BASE_URL) do
+            ~w(LLM_API_KEY LLM_API_BASE_URL LLM_API_STYLE LLM_CHAT_MODEL LLM_THINKING_MODEL LLM_MODEL_NAME OPENAI_API_KEY CURSOR_API_KEY CURSOR_API_BASE_URL) do
         System.delete_env(key)
       end
     end)
@@ -58,5 +58,14 @@ defmodule LivestokOs.AI.LLMConfigTest do
     System.put_env("LLM_CHAT_MODEL", "gpt-4o-mini")
 
     assert LLMConfig.thinking_model() == "meta/llama-3-70b-instruct"
+  end
+
+  test "chat_model falls back to LLM_THINKING_MODEL and LLM_MODEL_NAME" do
+    System.put_env("LLM_THINKING_MODEL", "qwen-plus")
+    assert LLMConfig.chat_model() == "qwen-plus"
+
+    System.delete_env("LLM_THINKING_MODEL")
+    System.put_env("LLM_MODEL_NAME", "qwen-turbo")
+    assert LLMConfig.chat_model() == "qwen-turbo"
   end
 end

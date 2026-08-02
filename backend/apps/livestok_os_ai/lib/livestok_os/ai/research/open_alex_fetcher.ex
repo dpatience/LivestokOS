@@ -39,15 +39,30 @@ defmodule LivestokOs.AI.Research.OpenAlexFetcher do
     {:ok, results}
   end
 
-  defp fetch_topic(topic) do
-    from_date = Date.utc_today() |> Date.add(-@lookback_days) |> Date.to_iso8601()
+  @doc "Search OpenAlex for a single admin-supplied topic or prompt."
+  def fetch_by_query(query, opts \\ []) when is_binary(query) do
+    per_page = Keyword.get(opts, :per_page, 8)
+    lookback = Keyword.get(opts, :lookback_days, 365)
+
+    results =
+      query
+      |> fetch_topic(per_page: per_page, lookback_days: lookback)
+      |> Enum.uniq_by(& &1.url)
+
+    {:ok, results}
+  end
+
+  defp fetch_topic(topic, opts \\ []) do
+    per_page = Keyword.get(opts, :per_page, @per_topic)
+    lookback_days = Keyword.get(opts, :lookback_days, @lookback_days)
+    from_date = Date.utc_today() |> Date.add(-lookback_days) |> Date.to_iso8601()
 
     params =
       [
         search: topic,
         filter: "from_publication_date:#{from_date},has_abstract:true",
         sort: "publication_date:desc",
-        per_page: @per_topic
+        per_page: per_page
       ] ++ mailto_param()
 
     case Req.get("#{@base_url}/works", params: params, receive_timeout: 20_000, retry: false) do
@@ -123,6 +138,9 @@ defmodule LivestokOs.AI.Research.OpenAlexFetcher do
   defp topics do
     Application.get_env(:livestok_os_ai, :research_topics, @default_topics)
   end
+
+  @doc "Default automatic ingestion topics (livestock / pasture health)."
+  def default_topics, do: @default_topics
 
   defp mailto_param do
     case Application.get_env(:livestok_os_ai, :openalex_mailto) do

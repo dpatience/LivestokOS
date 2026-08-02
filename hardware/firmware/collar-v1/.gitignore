@@ -1,0 +1,9 @@
+build/
+esp-idf/build/
+esp-idf/sdkconfig
+esp-idf/sdkconfig.old
+esp-idf/dependencies.lock
+*.o
+*.elf
+*.bin
+*.map

@@ -11,6 +11,7 @@ defmodule LivestokOs.Paddocks do
   alias LivestokOs.Satellite.NdviReading
   alias LivestokOs.Telemetry.SensorReading
   alias LivestokOs.Operations
+  alias LivestokOs.Paddocks.CowMoveWorker
 
   @position_cutoff_hours 24
 
@@ -21,11 +22,14 @@ defmodule LivestokOs.Paddocks do
     paddocks = list_paddocks(farm_id)
     ndvi_map = latest_ndvi_by_paddock(farm_id)
     positions = latest_cow_positions(farm_id)
+    assigned_map = assigned_cows_by_paddock(farm_id)
+    assignment_by_cow = assignment_map(farm_id)
     rotation_map = last_rotation_by_paddock(farm_id)
 
     Enum.map(paddocks, fn paddock ->
       ndvi = Map.get(ndvi_map, paddock.id)
-      cows_inside = cows_in_paddock(paddock, positions)
+      assigned_ids = Map.get(assigned_map, paddock.id, [])
+      cows_inside = cows_in_paddock(paddock, positions, assigned_ids, assignment_by_cow)
 
       %{
         id: paddock.id,
@@ -44,6 +48,66 @@ defmodule LivestokOs.Paddocks do
   end
 
   @doc """
+  Sets which cows are manually assigned to a paddock.
+
+  Cows not in `cow_ids` but previously assigned here are cleared.
+  Each assigned cow gets a synthetic GPS reading at the paddock centroid so
+  rotation and live maps work even without collar telemetry.
+  """
+  def assign_cows(farm_id, paddock_id, cow_ids) when is_list(cow_ids) do
+    with {:ok, paddock} <- fetch_paddock(paddock_id, farm_id) do
+      cow_ids = cow_ids |> Enum.map(&parse_id/1) |> Enum.uniq()
+      positions = latest_positions_map(farm_id)
+      {to_lat, to_lng} = paddock_centroid(paddock.geometry)
+
+      Repo.transaction(fn ->
+        valid_cows =
+          from(c in Cow,
+            where: c.farm_id == ^farm_id and c.id in ^cow_ids
+          )
+          |> Repo.all()
+
+        valid_ids = valid_cows |> Enum.map(& &1.id) |> MapSet.new()
+
+        if MapSet.size(valid_ids) != length(cow_ids) do
+          Repo.rollback(:invalid_cows)
+        end
+
+        from(c in Cow,
+          where:
+            c.farm_id == ^farm_id and c.assigned_paddock_id == ^paddock.id and
+              c.id not in ^cow_ids
+        )
+        |> Repo.update_all(set: [assigned_paddock_id: nil])
+
+        from(c in Cow,
+          where:
+            c.farm_id == ^farm_id and c.id in ^cow_ids and
+              (is_nil(c.assigned_paddock_id) or c.assigned_paddock_id != ^paddock.id)
+        )
+        |> Repo.update_all(set: [assigned_paddock_id: paddock.id])
+
+        Enum.each(valid_cows, fn cow ->
+          from_pos = Map.get(positions, cow.id)
+          {from_lat, from_lng} = position_or_centroid(from_pos, paddock)
+
+          if cow.assigned_paddock_id != paddock.id do
+            clear_manual_readings(farm_id, cow.id)
+            CowMoveWorker.start_move(farm_id, cow.id, from_lat, from_lng, to_lat, to_lng)
+          end
+        end)
+
+        %{paddock_id: paddock.id, cow_ids: cow_ids}
+      end)
+      |> case do
+        {:ok, result} -> {:ok, result}
+        {:error, :invalid_cows} -> {:error, :invalid_cows}
+        {:error, reason} -> {:error, reason}
+      end
+    end
+  end
+
+  @doc """
   Records a manual herd rotation from one paddock to another.
 
   Creates a rotation event on the source paddock and issues move commands
@@ -54,7 +118,11 @@ defmodule LivestokOs.Paddocks do
          {:ok, to_paddock} <- fetch_paddock(to_paddock_id, farm_id),
          false <- from_paddock_id == to_paddock_id do
       positions = latest_cow_positions(farm_id)
-      cows_inside = cows_in_paddock(from_paddock, positions)
+      assigned_ids = list_assigned_cow_ids(farm_id, from_paddock.id)
+      assignment_by_cow = assignment_map(farm_id)
+      gps_inside = cows_in_paddock(from_paddock, positions, assigned_ids, assignment_by_cow)
+      cows_inside = dedupe_cows(gps_inside)
+      {to_lat, to_lng} = paddock_centroid(to_paddock.geometry)
 
       if cows_inside == [] do
         {:error, :no_cows_in_paddock}
@@ -74,7 +142,7 @@ defmodule LivestokOs.Paddocks do
           |> Repo.insert!()
 
         commands =
-          Enum.map(cows_inside, fn {cow_id, _lat, _lng} ->
+          Enum.map(cows_inside, fn {cow_id, lat, lng} ->
             {:ok, cmd} =
               DeterrentCommands.create_command(%{
                 cow_id: cow_id,
@@ -97,6 +165,13 @@ defmodule LivestokOs.Paddocks do
                 "Herd rotation: move from \"#{from_paddock.name}\" to \"#{to_paddock.name}\".",
               is_resolved: false
             })
+
+            from(c in Cow, where: c.id == ^cow_id)
+            |> Repo.update_all(set: [assigned_paddock_id: to_paddock.id])
+
+            clear_manual_readings(farm_id, cow_id)
+            {from_lat, from_lng} = position_or_centroid({lat, lng}, from_paddock)
+            CowMoveWorker.start_move(farm_id, cow_id, from_lat, from_lng, to_lat, to_lng)
 
             cmd
           end)
@@ -197,19 +272,126 @@ defmodule LivestokOs.Paddocks do
     |> Enum.map(fn r -> {r.cow_id, r.latitude, r.longitude} end)
   end
 
-  defp cows_in_paddock(paddock, positions) do
-    Enum.filter(positions, fn {_cow_id, lat, lng} ->
-      GeofenceEnforcer.point_inside?(lat, lng, paddock.geometry)
+  defp cows_in_paddock(paddock, positions, assigned_ids, assignment_by_cow) do
+    position_map = Map.new(positions, fn {id, lat, lng} -> {id, {lat, lng}} end)
+
+    assigned_entries =
+      Enum.map(assigned_ids, fn cow_id ->
+        case Map.get(position_map, cow_id) do
+          {lat, lng} -> {cow_id, lat, lng}
+          nil -> {cow_id, nil, nil}
+        end
+      end)
+
+    unassigned_gps =
+      Enum.filter(positions, fn {cow_id, lat, lng} ->
+        Map.get(assignment_by_cow, cow_id) == nil and
+          GeofenceEnforcer.point_inside?(lat, lng, paddock.geometry)
+      end)
+
+    dedupe_cows(assigned_entries ++ unassigned_gps)
+    |> Enum.reject(fn {cow_id, _, _} ->
+      case Map.get(assignment_by_cow, cow_id) do
+        nil -> false
+        assigned_id when assigned_id != paddock.id -> true
+        _ -> false
+      end
     end)
   end
 
+  defp assignment_map(farm_id) do
+    from(c in Cow,
+      where: c.farm_id == ^farm_id and not is_nil(c.assigned_paddock_id),
+      select: {c.id, c.assigned_paddock_id}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  defp position_or_centroid({lat, lng}, _paddock) when is_number(lat) and is_number(lng),
+    do: {lat, lng}
+
+  defp position_or_centroid(_pos, paddock) do
+    paddock_centroid(paddock.geometry)
+  end
+
+  defp clear_manual_readings(farm_id, cow_id) do
+    from(r in SensorReading,
+      where:
+        r.farm_id == ^farm_id and r.cow_id == ^cow_id and r.source == "manual_assignment"
+    )
+    |> Repo.delete_all()
+  end
+
+  defp dedupe_cows(cows) do
+    cows
+    |> Enum.reverse()
+    |> Enum.uniq_by(fn {cow_id, _, _} -> cow_id end)
+    |> Enum.reverse()
+  end
+
+  defp assigned_cows_by_paddock(farm_id) do
+    from(c in Cow,
+      where: c.farm_id == ^farm_id and not is_nil(c.assigned_paddock_id),
+      select: {c.assigned_paddock_id, c.id}
+    )
+    |> Repo.all()
+    |> Enum.group_by(fn {paddock_id, _} -> paddock_id end, fn {_, cow_id} -> cow_id end)
+  end
+
+  defp list_assigned_cow_ids(farm_id, paddock_id) do
+    from(c in Cow,
+      where: c.farm_id == ^farm_id and c.assigned_paddock_id == ^paddock_id,
+      select: c.id
+    )
+    |> Repo.all()
+  end
+
+  defp paddock_centroid(%{"type" => "polygon", "coordinates" => coords}) when is_list(coords) do
+    ring =
+      coords
+      |> Enum.filter(fn
+        [lng, lat] when is_number(lng) and is_number(lat) -> true
+        _ -> false
+      end)
+
+    case ring do
+      [] ->
+        {0.0, 0.0}
+
+      points ->
+        {sum_lat, sum_lng} =
+          Enum.reduce(points, {0.0, 0.0}, fn [lng, lat], {a, b} -> {a + lat, b + lng} end)
+
+        count = length(points)
+        {sum_lat / count, sum_lng / count}
+    end
+  end
+
+  defp paddock_centroid(%{"center_lat" => lat, "center_lng" => lng}) when is_number(lat) and is_number(lng),
+    do: {lat, lng}
+
+  defp paddock_centroid(_), do: {0.0, 0.0}
+
+  defp parse_id(id) when is_integer(id), do: id
+  defp parse_id(id) when is_binary(id), do: String.to_integer(id)
+
   defp compute_centroid(cows) do
-    count = length(cows)
+    with_coords =
+      Enum.filter(cows, fn {_id, lat, lng} -> is_number(lat) and is_number(lng) end)
 
-    {sum_lat, sum_lng} =
-      Enum.reduce(cows, {0.0, 0.0}, fn {_id, lat, lng}, {a, b} -> {a + lat, b + lng} end)
+    case with_coords do
+      [] ->
+        {0.0, 0.0}
 
-    {sum_lat / count, sum_lng / count}
+      list ->
+        count = length(list)
+
+        {sum_lat, sum_lng} =
+          Enum.reduce(list, {0.0, 0.0}, fn {_id, lat, lng}, {a, b} -> {a + lat, b + lng} end)
+
+        {sum_lat / count, sum_lng / count}
+    end
   end
 
   defp serialize_ndvi(nil), do: nil

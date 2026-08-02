@@ -30,6 +30,20 @@ defmodule LivestokOs.Infrastructure do
 
   def get_geofence!(id), do: Repo.get!(Geofence, id)
 
+  def get_geofence_for_farm(id, farm_id) when is_integer(farm_id) do
+    case Repo.get_by(Geofence, id: id, farm_id: farm_id) do
+      nil -> {:error, :not_found}
+      geofence -> {:ok, geofence}
+    end
+  end
+
+  def get_geofence_for_farm!(id, farm_id) do
+    case get_geofence_for_farm(id, farm_id) do
+      {:ok, geofence} -> geofence
+      {:error, :not_found} -> raise Ecto.NoResultsError, queryable: Geofence
+    end
+  end
+
   def create_geofence(attrs \\ %{}) do
     %Geofence{}
     |> Geofence.changeset(attrs)
@@ -38,7 +52,7 @@ defmodule LivestokOs.Infrastructure do
 
   def update_geofence(%Geofence{} = geofence, attrs) do
     geofence
-    |> Geofence.changeset(attrs)
+    |> Geofence.update_changeset(attrs)
     |> Repo.update()
   end
 

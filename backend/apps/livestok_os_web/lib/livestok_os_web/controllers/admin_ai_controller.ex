@@ -79,6 +79,71 @@ defmodule LivestokOsWeb.AdminAiController do
     end
   end
 
+  @doc "POST /api/admin/analyst/analyze — LLM platform analyst for a farm + time window"
+  def analyze(conn, params) do
+    with :ok <- require_admin(conn) do
+      case LivestokOsWeb.Admin.Analyst.analyze(params) do
+        {:ok, result} ->
+          json(conn, %{data: result})
+
+        {:error, :farm_id_required} ->
+          conn |> put_status(:bad_request) |> json(%{error: "farm_id is required"})
+
+        {:error, :invalid_farm_id} ->
+          conn |> put_status(:bad_request) |> json(%{error: "Invalid farm_id"})
+
+        {:error, :invalid_domain} ->
+          conn |> put_status(:bad_request) |> json(%{error: "domain must be ai_usage, devices, or ndvi"})
+      end
+    end
+  end
+
+  @doc "GET /api/admin/ai/llm_status — LLM configuration + optional live probe"
+  def llm_status(conn, params) do
+    with :ok <- require_admin(conn) do
+      status = LivestokOs.AI.LLMConfig.status()
+
+      probe =
+        if params["probe"] in ["1", "true"] do
+          case LivestokOs.AI.LLMConfig.probe_chat() do
+            {:ok, result} -> Map.put(result, :status, "ok")
+            {:error, reason} -> %{status: "error", error: inspect(reason)}
+          end
+        else
+          nil
+        end
+
+      json(conn, %{data: Map.put(status, :probe, probe)})
+    end
+  end
+
+  @doc "GET /api/admin/ai/usage_summary — aggregate AI usage counts for a farm"
+  def usage_summary(conn, params) do
+    with :ok <- require_admin(conn),
+         {:ok, farm_id} <- parse_farm_id_param(params["farm_id"]) do
+      {from, to} = LivestokOsWeb.Admin.Analytics.parse_window(params)
+      json(conn, %{data: LivestokOsWeb.Admin.Analytics.ai_usage_summary(farm_id, from, to)})
+    else
+      {:error, :farm_id_required} ->
+        conn |> put_status(:bad_request) |> json(%{error: "farm_id is required"})
+
+      {:error, :invalid_farm_id} ->
+        conn |> put_status(:bad_request) |> json(%{error: "Invalid farm_id"})
+    end
+  end
+
+  defp parse_farm_id_param(nil), do: {:error, :farm_id_required}
+
+  defp parse_farm_id_param(id) when is_binary(id) do
+    case Integer.parse(id) do
+      {n, _} -> {:ok, n}
+      :error -> {:error, :invalid_farm_id}
+    end
+  end
+
+  defp parse_farm_id_param(id) when is_integer(id), do: {:ok, id}
+  defp parse_farm_id_param(_), do: {:error, :invalid_farm_id}
+
   defp require_admin(conn) do
     user = Guardian.Plug.current_resource(conn)
 

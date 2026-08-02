@@ -31,6 +31,8 @@ defmodule LivestokOsIngest.MixProject do
       {:livestok_os_core, in_umbrella: true},
       {:livestok_os_ops, in_umbrella: true},
       {:livestok_os_twin, in_umbrella: true},
+      {:livestok_os_satellite, in_umbrella: true},
+      {:livestok_os_ai, in_umbrella: true},
       {:ecto_sql, "~> 3.13"},
       {:broadway, "~> 1.3"},
       {:oban, "~> 2.23"},

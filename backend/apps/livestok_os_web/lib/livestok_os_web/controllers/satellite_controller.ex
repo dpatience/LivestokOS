@@ -5,6 +5,43 @@ defmodule LivestokOsWeb.SatelliteController do
 
   action_fallback LivestokOsWeb.FallbackController
 
+  @doc "GET /api/satellite/probe — check Copernicus Sentinel Hub reachability (no mock removal)"
+  def probe(conn, _params) do
+    ndvi_provider =
+      Application.get_env(
+        :livestok_os_satellite,
+        :ndvi_provider,
+        LivestokOs.Satellite.MockProvider
+      )
+
+    configured? = sentinel_configured?()
+
+    sentinel_status =
+      if configured? do
+        case LivestokOs.Satellite.SentinelHubProvider.probe() do
+          :ok -> %{reachable: true}
+          {:error, reason} -> %{reachable: false, error: inspect(reason)}
+        end
+      else
+        %{reachable: false, error: "credentials_not_configured"}
+      end
+
+    json(conn, %{
+      data: %{
+        ndvi_provider: provider_label(ndvi_provider),
+        sentinel_configured: configured?,
+        sentinel: sentinel_status,
+        mock_available: true,
+        hint:
+          if(configured? && sentinel_status.reachable,
+            do: "Real Sentinel Hub is reachable; NDVI jobs try satellite first, mock on failure.",
+            else:
+              "Set SENTINEL_HUB_CLIENT_ID/SECRET (or SATELLITE_CLIENT_ID/SECRET) in backend/.env and restart phx.server."
+          )
+      }
+    })
+  end
+
   @doc "GET /api/satellite/records — List satellite records for the scoped farm"
   def index(conn, params) do
     farm_id = conn.assigns[:current_farm_id]
@@ -62,4 +99,14 @@ defmodule LivestokOsWeb.SatelliteController do
       source: record.source
     }
   end
+
+  defp sentinel_configured? do
+    cfg = Application.get_env(:livestok_os_satellite, :sentinel_hub, [])
+    cfg[:client_id] not in [nil, ""] and cfg[:client_secret] not in [nil, ""]
+  end
+
+  defp provider_label(LivestokOs.Satellite.FallbackProvider), do: "fallback (sentinel → mock)"
+  defp provider_label(LivestokOs.Satellite.SentinelHubProvider), do: "sentinel_hub"
+  defp provider_label(LivestokOs.Satellite.MockProvider), do: "mock"
+  defp provider_label(other), do: other |> Module.split() |> List.last()
 end

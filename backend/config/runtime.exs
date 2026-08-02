@@ -81,15 +81,20 @@ config :livestok_os_core, :qr_secret, qr_secret
 # Satellite API key (nil in dev defaults to simulation mode)
 config :livestok_os_ai, :satellite_api_key, System.get_env("SATELLITE_API_KEY")
 
-# Sentinel Hub (Copernicus Data Space) for real paddock NDVI. When the OAuth
-# client credentials are present, NdviJob switches from the mock provider to
-# the Statistical API.
-if System.get_env("SENTINEL_HUB_CLIENT_ID") not in [nil, ""] do
-  config :livestok_os_satellite, :ndvi_provider, LivestokOs.Satellite.SentinelHubProvider
+# Sentinel Hub (Copernicus Data Space) for real paddock NDVI. Accepts either
+# SENTINEL_HUB_* or legacy SATELLITE_CLIENT_* env names from backend/.env.
+# When credentials are present, NdviJob uses FallbackProvider: real Sentinel
+# first, MockProvider if the API is down or returns no data window.
+{sentinel_client_id, sentinel_client_secret} =
+  {System.get_env("SENTINEL_HUB_CLIENT_ID") || System.get_env("SATELLITE_CLIENT_ID"),
+   System.get_env("SENTINEL_HUB_CLIENT_SECRET") || System.get_env("SATELLITE_CLIENT_SECRET")}
+
+if sentinel_client_id not in [nil, ""] do
+  config :livestok_os_satellite, :ndvi_provider, LivestokOs.Satellite.FallbackProvider
 
   config :livestok_os_satellite, :sentinel_hub,
-    client_id: System.get_env("SENTINEL_HUB_CLIENT_ID"),
-    client_secret: System.get_env("SENTINEL_HUB_CLIENT_SECRET")
+    client_id: sentinel_client_id,
+    client_secret: sentinel_client_secret
 end
 
 # Open-Meteo weather (free, keyless). Real by default in prod; opt in

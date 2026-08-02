@@ -27,7 +27,9 @@ defmodule LivestokOs.Satellite.Scheduler do
         from(g in Geofence,
           join: f in Farm,
           on: f.id == g.farm_id,
-          where: g.is_active == true and g.enforcement_scope == "keep_in",
+          where:
+            g.is_active == true and g.enforcement_scope == "keep_in" and
+              f.grazing_mode in [:pasture, :mixed],
           select: {g.id, g.farm_id}
         )
       )

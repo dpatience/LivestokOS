@@ -3,11 +3,12 @@ defmodule LivestokOsWeb.AdminController do
 
   import Ecto.Query
 
-  alias LivestokOs.{Accounts, CarbonLedger, Gateways, Repo, Telemetry, User}
+  alias LivestokOs.{CarbonLedger, Gateways, Repo, Telemetry, User}
   alias LivestokOs.Agent.Audit.AgentAction
   alias LivestokOs.Carbon.CarbonLedgerEntry
   alias LivestokOs.Infrastructure.LoraGateway
   alias LivestokOs.Inventory
+  alias LivestokOs.Inventory.Cow
   alias LivestokOs.Operations.Alert
   alias LivestokOs.Telemetry.{Device, SensorReading}
   alias LivestokOs.Telemetry.StateHistory
@@ -17,8 +18,16 @@ defmodule LivestokOsWeb.AdminController do
   @doc "GET /api/admin/farms — List all farms (super_admin only)"
   def list_farms(conn, params) do
     with :ok <- require_admin(conn) do
-      farms = Inventory.list_farms(params)
+      farms = Inventory.list_farms(Map.put_new(params, "limit", "200"))
       json(conn, %{data: Enum.map(farms, &serialize_farm/1)})
+    end
+  end
+
+  @doc "GET /api/admin/farms/:farm_id — Single farm with aggregate stats"
+  def show_farm(conn, %{"farm_id" => farm_id}) do
+    with :ok <- require_admin(conn) do
+      farm = Inventory.get_farm!(String.to_integer(farm_id))
+      json(conn, %{data: serialize_farm(farm)})
     end
   end
 
@@ -26,19 +35,63 @@ defmodule LivestokOsWeb.AdminController do
   def list_users(conn, _params) do
     with :ok <- require_admin(conn) do
       users =
-        Accounts.list_users()
-        |> Enum.map(fn %User{} = u ->
-          %{
+        from(u in User,
+          left_join: f in assoc(u, :farm),
+          order_by: [asc: u.role, asc: u.email],
+          select: %{
             id: u.id,
             email: u.email,
             name: u.name,
             role: u.role,
             farm_id: u.farm_id,
+            farm_name: f.name,
             inserted_at: u.inserted_at
           }
-        end)
+        )
+        |> Repo.all()
 
       json(conn, %{data: users})
+    end
+  end
+
+  @doc "GET /api/admin/users/summary — role and farm assignment counts"
+  def users_summary(conn, _params) do
+    with :ok <- require_admin(conn) do
+      total = Repo.aggregate(User, :count, :id)
+
+      by_role =
+        from(u in User, group_by: u.role, select: {u.role, count(u.id)})
+        |> Repo.all()
+        |> Map.new()
+
+      platform_admins = Map.get(by_role, "super_admin", 0)
+      farm_scoped = Map.get(by_role, "farm_owner", 0) + Map.get(by_role, "farm_worker", 0)
+
+      unassigned =
+        Repo.aggregate(from(u in User, where: is_nil(u.farm_id) and u.role != "super_admin"), :count, :id)
+
+      farms_with_users =
+        Repo.one(
+          from(u in User,
+            where: not is_nil(u.farm_id),
+            select: count(u.farm_id, :distinct)
+          )
+        ) || 0
+
+      json(conn, %{
+        data: %{
+          total: total,
+          by_role: %{
+            super_admin: Map.get(by_role, "super_admin", 0),
+            farm_owner: Map.get(by_role, "farm_owner", 0),
+            farm_worker: Map.get(by_role, "farm_worker", 0)
+          },
+          platform_admins: platform_admins,
+          farm_scoped: farm_scoped,
+          unassigned_farm_users: unassigned,
+          farms_with_users: farms_with_users
+        }
+      })
     end
   end
 
@@ -195,10 +248,24 @@ defmodule LivestokOsWeb.AdminController do
       name: farm.name,
       grazing_mode: farm.grazing_mode,
       location: farm.location,
+      timezone: farm.timezone,
+      inserted_at: farm.inserted_at,
       unresolved_alerts: alert_count,
       devices_total: device_stats.total,
-      devices_online: device_stats.online
+      devices_online: device_stats.online,
+      cows_total: cow_count(farm.id),
+      users_total: user_count(farm.id)
     }
+  end
+
+  defp cow_count(farm_id) do
+    from(c in Cow, where: c.farm_id == ^farm_id)
+    |> Repo.aggregate(:count)
+  end
+
+  defp user_count(farm_id) do
+    from(u in User, where: u.farm_id == ^farm_id)
+    |> Repo.aggregate(:count)
   end
 
   @online_threshold_hours 24
@@ -210,6 +277,46 @@ defmodule LivestokOsWeb.AdminController do
       json(conn, %{data: Enum.map(devices, &serialize_admin_device/1)})
     end
   end
+
+  @doc "GET /api/admin/devices/summary — fleet counts and problem devices only"
+  def devices_summary(conn, params) do
+    with :ok <- require_admin(conn) do
+      farm_id =
+        case params["farm_id"] do
+          nil -> nil
+          id -> String.to_integer(id)
+        end
+
+      json(conn, %{data: LivestokOsWeb.Admin.Analytics.device_fleet_summary(farm_id)})
+    end
+  end
+
+  @doc "GET /api/admin/ndvi/summary — paddock NDVI aggregates for a farm + time window"
+  def ndvi_summary(conn, params) do
+    with :ok <- require_admin(conn),
+         {:ok, farm_id} <- parse_farm_id_param(params["farm_id"]) do
+      {from, to} = LivestokOsWeb.Admin.Analytics.parse_window(params)
+      json(conn, %{data: LivestokOsWeb.Admin.Analytics.ndvi_paddock_summary(farm_id, from, to)})
+    else
+      {:error, :farm_id_required} ->
+        conn |> put_status(:bad_request) |> json(%{error: "farm_id is required"})
+
+      {:error, :invalid_farm_id} ->
+        conn |> put_status(:bad_request) |> json(%{error: "Invalid farm_id"})
+    end
+  end
+
+  defp parse_farm_id_param(nil), do: {:error, :farm_id_required}
+
+  defp parse_farm_id_param(id) when is_binary(id) do
+    case Integer.parse(id) do
+      {n, _} -> {:ok, n}
+      :error -> {:error, :invalid_farm_id}
+    end
+  end
+
+  defp parse_farm_id_param(id) when is_integer(id), do: {:ok, id}
+  defp parse_farm_id_param(_), do: {:error, :invalid_farm_id}
 
   def ledger(conn, %{"farm_id" => farm_id}) do
     with :ok <- require_admin(conn) do

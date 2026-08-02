@@ -39,7 +39,7 @@ defmodule LivestokOsWeb.ConsultJSON do
   defp reply_data(reply) when is_map(reply) do
     %{
       response: reply.response,
-      sources: reply.sources || [],
+      sources: Enum.map(reply.sources || [], &serialize_source/1),
       insufficient_data: Map.get(reply, :insufficient_data, false),
       confirmed_case_reused: Map.get(reply, :confirmed_case_reused, false),
       confirmed_case: serialize_confirmed_case(Map.get(reply, :confirmed_case)),
@@ -47,6 +47,31 @@ defmodule LivestokOsWeb.ConsultJSON do
       attributions: reply.attributions || []
     }
   end
+
+  defp serialize_source(%{source_type: type, data: data}) do
+    %{source_type: type, data: json_safe(data)}
+  end
+
+  defp serialize_source(%{"source_type" => type, "data" => data}) do
+    %{source_type: type, data: json_safe(data)}
+  end
+
+  defp serialize_source(other), do: json_safe(other)
+
+  defp json_safe(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+  defp json_safe(%Date{} = d), do: Date.to_iso8601(d)
+
+  defp json_safe(data) when is_map(data) do
+    data
+    |> Map.drop([:__meta__, "__meta__", :__struct__, "__struct__"])
+    |> Enum.reject(fn {k, _} ->
+      k in [:situation_embedding, "situation_embedding", :case_history_snapshot, "case_history_snapshot"]
+    end)
+    |> Map.new(fn {k, v} -> {k, json_safe(v)} end)
+  end
+
+  defp json_safe(list) when is_list(list), do: Enum.map(list, &json_safe/1)
+  defp json_safe(other), do: other
 
   defp serialize_confirmed_case(nil), do: nil
 

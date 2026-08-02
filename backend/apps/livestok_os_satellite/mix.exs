@@ -37,8 +37,7 @@ defmodule LivestokOsSatellite.MixProject do
       # JSON encoding for provider payloads
       {:jason, "~> 1.2"},
       # Isolation tests verify geofencing + ingest are unaffected by satellite crashes
-      {:livestok_os_ops, in_umbrella: true},
-      {:livestok_os_ingest, in_umbrella: true}
+      {:livestok_os_ops, in_umbrella: true}
     ]
   end
 end

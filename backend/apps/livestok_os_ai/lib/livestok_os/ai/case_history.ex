@@ -37,6 +37,7 @@ defmodule LivestokOs.AI.CaseHistory do
   alias LivestokOs.Reproduction.CalvingEvent
   alias LivestokOs.Reproduction.LactationRecord
   alias LivestokOs.Operations.Alert
+  alias LivestokOs.Operations.DiaryEntry
   alias LivestokOs.Carbon.CarbonSequestrationRecord
   alias LivestokOs.Carbon.MethaneAvoidanceCredit
   alias LivestokOs.Carbon.FeedEfficiencyRecord
@@ -64,6 +65,7 @@ defmodule LivestokOs.AI.CaseHistory do
         fetch_calving_events(cow_id, farm_id),
         fetch_lactation_records(cow_id, farm_id),
         fetch_alerts(cow_id, farm_id),
+        fetch_diary_entries(cow_id, farm_id),
         fetch_carbon_sequestration(farm_id),
         fetch_methane_credits(farm_id),
         fetch_feed_efficiency(cow_id, farm_id),
@@ -268,6 +270,23 @@ defmodule LivestokOs.AI.CaseHistory do
         source: :alert,
         event_type: a.type,
         data: %{message: a.message, severity: a.severity, resolved: a.is_resolved}
+      }
+    end)
+  end
+
+  defp fetch_diary_entries(cow_id, farm_id) do
+    from(d in DiaryEntry, where: d.cow_id == ^cow_id and d.farm_id == ^farm_id)
+    |> Repo.all()
+    |> Enum.map(fn d ->
+      %{
+        timestamp: d.recorded_at,
+        source: :diary_entry,
+        event_type: "field_note",
+        data: %{
+          category: d.category,
+          note: d.note,
+          client_id: d.client_id
+        }
       }
     end)
   end

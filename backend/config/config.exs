@@ -5,7 +5,10 @@ import Config
 
 config :livestok_os_core,
   ecto_repos: [LivestokOs.Repo],
-  generators: [timestamp_type: :utc_datetime]
+  generators: [timestamp_type: :utc_datetime],
+  default_farm_timezone: "Africa/Nairobi"
+
+config :elixir, :time_zone_database, Tzdata.TimeZoneDatabase
 
 config :livestok_os_core, LivestokOs.Repo, types: LivestokOs.PostgrexTypes
 
@@ -49,6 +52,10 @@ config :livestok_os_ingest, Oban,
        # Summaries are vectorised into pgvector and appended to a monthly
        # Markdown digest under priv/ai_research/.
        {"0 2 * * 0", LivestokOs.AI.ResearchIngestionWorker},
+
+       # Scans logged knowledge gaps (questions without farm DB answers) and
+       # writes gap-driven research papers when a topic recurs enough times.
+       {"0 */6 * * *", LivestokOs.AI.ResearchGapWorker},
 
        # Observes 30-day farm performance patterns and writes a GrazingCoach
        # weight-adjustment proposal to priv/ai_proposals/ (1st of each month).

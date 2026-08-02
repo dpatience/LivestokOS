@@ -2,6 +2,7 @@ defmodule LivestokOs.Inventory.Cow do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias LivestokOs.Infrastructure.Geofence
   alias LivestokOs.Inventory.Farm
   alias LivestokOs.Telemetry.{Device, SensorReading}
 
@@ -18,6 +19,7 @@ defmodule LivestokOs.Inventory.Cow do
     field :sex, Ecto.Enum, values: @sex_values, default: :unknown
 
     belongs_to :farm, Farm
+    belongs_to :assigned_paddock, Geofence
     has_many :sensor_readings, SensorReading
     has_many :devices, Device
 
@@ -36,7 +38,8 @@ defmodule LivestokOs.Inventory.Cow do
       :farm_id,
       :health_score,
       :current_state,
-      :sex
+      :sex,
+      :assigned_paddock_id
     ])
     |> validate_required([:tag_id, :name, :breed, :birth_date, :status])
     |> validate_inclusion(:sex, @sex_values)

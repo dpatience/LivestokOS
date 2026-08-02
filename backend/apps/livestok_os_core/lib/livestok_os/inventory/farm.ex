@@ -9,6 +9,7 @@ defmodule LivestokOs.Inventory.Farm do
   schema "farms" do
     field :name, :string
     field :location, :string
+    field :timezone, :string, default: "UTC"
     field :grazing_mode, Ecto.Enum, values: @grazing_modes, default: :pasture
     # TODO: set agronomically validated default — currently nil means no threshold
     field :ndvi_alert_threshold, :float
@@ -23,7 +24,7 @@ defmodule LivestokOs.Inventory.Farm do
   @doc false
   def changeset(farm, attrs) do
     farm
-    |> cast(attrs, [:name, :location, :grazing_mode, :ndvi_alert_threshold, :passport_signing_key])
+    |> cast(attrs, [:name, :location, :timezone, :grazing_mode, :ndvi_alert_threshold, :passport_signing_key])
     |> validate_required([:name, :location])
     |> validate_inclusion(:grazing_mode, @grazing_modes)
   end

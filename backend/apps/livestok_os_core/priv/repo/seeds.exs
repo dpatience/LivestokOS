@@ -10,7 +10,7 @@ defmodule LivestokOs.DemoSeeds do
   import Ecto.Query
 
   alias LivestokOs.Repo
-  alias LivestokOs.{Accounts, Inventory, Reproduction, User}
+  alias LivestokOs.{Accounts, Billing, Inventory, Reproduction, Support, User}
   alias LivestokOs.AI.{ConfirmedCase, ResearchArticle}
   alias LivestokOs.CarbonLedger
   alias LivestokOs.Infrastructure.{Geofence, RotationEvent}
@@ -56,6 +56,7 @@ defmodule LivestokOs.DemoSeeds do
     seed_ai_demo(pasture_farm, pasture_cows, admin)
     seed_agent_audit(pasture_farm, owner)
     seed_carbon_ledger(pasture_farm)
+    seed_billing_and_support(pasture_farm, zg_farm, owner, admin)
 
     print_summary(admin, owner, worker, zg_owner, pasture_farm, zg_farm, pasture_cows, zg_cows)
   end
@@ -944,6 +945,96 @@ defmodule LivestokOs.DemoSeeds do
       _ ->
         IO.puts("ℹ️  Carbon ledger already seeded")
     end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Billing & support (admin portal)
+  # ---------------------------------------------------------------------------
+
+  defp seed_billing_and_support(pasture_farm, zg_farm, owner, admin) do
+    Billing.ensure_default_plans!()
+
+    pasture_account =
+      Billing.upsert_account_for_farm!(pasture_farm.id, %{
+        plan_key: "growth",
+        status: "active",
+        billing_email: owner.email,
+        mrr_cents: 14_900
+      })
+
+    zg_account =
+      Billing.upsert_account_for_farm!(zg_farm.id, %{
+        plan_key: "starter",
+        status: "trialing",
+        billing_email: "owner@zerograzedemo.farm",
+        mrr_cents: 4900
+      })
+
+    seed_invoice_if_missing(pasture_account.id, "INV-1001", "paid", 14_900)
+    seed_invoice_if_missing(pasture_account.id, "INV-1002", "open", 14_900)
+    seed_invoice_if_missing(zg_account.id, "INV-1003", "open", 4900)
+
+    unless support_ticket_exists?("TKT-1001") do
+      Support.create_ticket!(
+        %{
+          farm_id: pasture_farm.id,
+          created_by_user_id: owner.id,
+          subject: "Collar GPS drift on North Ridge paddock",
+          status: "open",
+          priority: "high",
+          category: "devices",
+          author_user_id: owner.id
+        },
+        "Willow's collar shows her outside the fence but she is visually inside. Can you check geofence calibration?"
+      )
+
+      ticket =
+        Support.create_ticket!(
+          %{
+            farm_id: zg_farm.id,
+            created_by_user_id: owner.id,
+            subject: "Need help exporting monthly feed reports",
+            status: "pending",
+            priority: "normal",
+            category: "billing",
+            assigned_to_user_id: admin.id,
+            author_user_id: owner.id
+          },
+          "We need CSV export for TMR and inhibitor doses for the last 30 days."
+        )
+
+      Support.add_message!(ticket.id, admin.id, "Thanks — we are preparing a feed ledger export for zero-grazing farms.", false)
+    end
+
+    IO.puts("✅ Billing accounts, invoices, support tickets")
+  end
+
+  defp seed_invoice_if_missing(account_id, number, status, amount_cents) do
+    import Ecto.Query
+    alias LivestokOs.Billing.Invoice
+
+    if Repo.exists?(from(i in Invoice, where: i.number == ^number)) do
+      :ok
+    else
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      Billing.create_invoice!(account_id, %{
+        number: number,
+        status: status,
+        amount_due_cents: amount_cents,
+        amount_paid_cents: if(status == "paid", do: amount_cents, else: 0),
+        period_start: DateTime.add(now, -30, :day),
+        period_end: now,
+        paid_at: if(status == "paid", do: now, else: nil)
+      })
+    end
+  end
+
+  defp support_ticket_exists?(public_number) do
+    import Ecto.Query
+    alias LivestokOs.Support.Ticket
+
+    Repo.exists?(from(t in Ticket, where: t.public_number == ^public_number))
   end
 
   # ---------------------------------------------------------------------------

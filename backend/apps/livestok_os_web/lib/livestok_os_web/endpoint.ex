@@ -37,7 +37,9 @@ defmodule LivestokOsWeb.Endpoint do
   # headers before later plugs potentially raise or halt.
   # Use a function callback — cors_plug 3.x does NOT expand MFA tuples and will
   # crash with FunctionClauseError when Origin is absent (req_origin becomes "").
-  plug CORSPlug, origin: &LivestokOsWeb.Endpoint.cors_origins/1
+  plug CORSPlug,
+    origin: &LivestokOsWeb.Endpoint.cors_origins/1,
+    headers: CORSPlug.defaults()[:headers] ++ ["X-Livestok-Client"]
 
   # Security hardening headers (CSP, X-Frame-Options, etc.)
   plug LivestokOsWeb.Plugs.SecurityHeaders

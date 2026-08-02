@@ -58,6 +58,12 @@ defmodule LivestokOs.Satellite.ProvidersTest do
     end
   end
 
+  describe "SentinelHubProvider.probe/0" do
+    test "errors cleanly when credentials are missing" do
+      assert {:error, :sentinel_hub_not_configured} = SentinelHubProvider.probe()
+    end
+  end
+
   describe "SentinelHubProvider.fetch_ndvi/2" do
     test "errors cleanly when credentials are missing" do
       geometry = %{

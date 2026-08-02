@@ -25,6 +25,7 @@ defmodule LivestokOs.AI.LLMClient do
   - `:model` — model name (default from `LLMConfig.chat_model/0`)
   - `:temperature` — sampling temperature (default: `0.55`)
   - `:max_tokens` — max tokens in response (default: `2048`)
+  - `:timeout` — request timeout in ms (default: `30_000`; use `120_000` for long research synthesis)
   """
   def chat_completion(messages, opts \\ []) do
     unless LLMConfig.configured?() do
@@ -104,22 +105,26 @@ defmodule LivestokOs.AI.LLMClient do
     model = Keyword.get(opts, :model, LLMConfig.chat_model())
     temperature = Keyword.get(opts, :temperature, 0.55)
     max_tokens = Keyword.get(opts, :max_tokens, 2048)
+    timeout = Keyword.get(opts, :timeout, @timeout)
 
     body = %{
       model: model,
-      messages: messages,
+      messages: normalize_openai_messages(messages),
       temperature: temperature,
       max_tokens: max_tokens
     }
 
-    supervised_request(fn ->
-      Req.post(
-        "#{LLMConfig.base_url()}/chat/completions",
-        json: body,
-        headers: openai_auth_headers(),
-        receive_timeout: @timeout
-      )
-    end)
+    supervised_request(
+      fn ->
+        Req.post(
+          "#{LLMConfig.base_url()}/chat/completions",
+          json: body,
+          headers: openai_auth_headers(),
+          receive_timeout: timeout
+        )
+      end,
+      timeout
+    )
     |> handle_openai_chat_response()
   end
 
@@ -130,23 +135,14 @@ defmodule LivestokOs.AI.LLMClient do
     temperature = Keyword.get(opts, :temperature, 0.2)
     max_tokens = Keyword.get(opts, :max_tokens, 2048)
 
-    body = %{
-      model: model,
-      messages: Enum.map(messages, &to_openai_message/1),
-      temperature: temperature,
-      max_tokens: max_tokens,
-      tools:
-        Enum.map(tools, fn tool ->
-          %{
-            "type" => "function",
-            "function" => %{
-              "name" => msg_get(tool, :name),
-              "description" => msg_get(tool, :description),
-              "parameters" => msg_get(tool, :parameters)
-            }
-          }
-        end)
-    }
+    body =
+      %{
+        model: model,
+        messages: Enum.map(messages, &to_openai_message/1),
+        temperature: temperature,
+        max_tokens: max_tokens
+      }
+      |> maybe_put_tools(tools)
 
     supervised_request(fn ->
       Req.post(
@@ -157,6 +153,23 @@ defmodule LivestokOs.AI.LLMClient do
       )
     end)
     |> handle_openai_tools_response()
+  end
+
+  defp maybe_put_tools(body, tools) when is_list(tools) and tools != [] do
+    Map.put(body, :tools, Enum.map(tools, &openai_tool_spec/1))
+  end
+
+  defp maybe_put_tools(body, _tools), do: body
+
+  defp openai_tool_spec(tool) do
+    %{
+      "type" => "function",
+      "function" => %{
+        "name" => msg_get(tool, :name),
+        "description" => msg_get(tool, :description),
+        "parameters" => msg_get(tool, :parameters)
+      }
+    }
   end
 
   defp to_openai_message(msg) do
@@ -374,6 +387,7 @@ defmodule LivestokOs.AI.LLMClient do
     model = Keyword.get(opts, :model, LLMConfig.chat_model())
     max_tokens = Keyword.get(opts, :max_tokens, 2048)
     temperature = Keyword.get(opts, :temperature, 0.55)
+    timeout = Keyword.get(opts, :timeout, @timeout)
 
     {system, chat_messages} = split_anthropic_messages(messages)
 
@@ -386,14 +400,17 @@ defmodule LivestokOs.AI.LLMClient do
       }
       |> maybe_put_system(system)
 
-    supervised_request(fn ->
-      Req.post(
-        "#{LLMConfig.base_url()}/messages",
-        json: body,
-        headers: anthropic_auth_headers(),
-        receive_timeout: @timeout
-      )
-    end)
+    supervised_request(
+      fn ->
+        Req.post(
+          "#{LLMConfig.base_url()}/messages",
+          json: body,
+          headers: anthropic_auth_headers(),
+          receive_timeout: timeout
+        )
+      end,
+      timeout
+    )
     |> handle_anthropic_chat_response()
   end
 
@@ -432,15 +449,15 @@ defmodule LivestokOs.AI.LLMClient do
   defp maybe_put_system(body, ""), do: body
   defp maybe_put_system(body, system), do: Map.put(body, :system, system)
 
-  defp supervised_request(fun) do
+  defp supervised_request(fun, timeout \\ @timeout) do
     task =
       Task.Supervisor.async_nolink(
         LivestokOs.AI.TaskSupervisor,
         fun,
-        shutdown: @timeout + 1_000
+        shutdown: timeout + 1_000
       )
 
-    case Task.yield(task, @timeout) || Task.shutdown(task) do
+    case Task.yield(task, timeout) || Task.shutdown(task) do
       {:ok, result} -> result
       nil -> {:error, :timeout}
       {:exit, reason} -> {:error, {:task_exit, reason}}
@@ -505,6 +522,16 @@ defmodule LivestokOs.AI.LLMClient do
       {"authorization", "Bearer #{LLMConfig.api_key()}"},
       {"content-type", "application/json"}
     ]
+  end
+
+  defp normalize_openai_messages(messages) do
+    Enum.map(messages, fn msg ->
+      role =
+        (msg_get(msg, :role) || "user")
+        |> to_string()
+
+      %{"role" => role, "content" => msg_get(msg, :content) || ""}
+    end)
   end
 
   defp anthropic_auth_headers do

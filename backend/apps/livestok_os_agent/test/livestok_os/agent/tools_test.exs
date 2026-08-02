@@ -82,6 +82,18 @@ defmodule LivestokOs.Agent.ToolsTest do
       assert action.status == "ok"
       assert action.conversation_id == "conv_test"
     end
+
+    test "search_product_help returns how-to excerpts", %{scope: scope} do
+      assert {:ok, result} =
+               Tools.execute(
+                 "search_product_help",
+                 %{"query" => "pair device collar"},
+                 scope
+               )
+
+      assert result.count >= 1
+      assert Enum.any?(result.topics, &(&1.excerpt =~ "Pair" or &1.topic =~ "pair"))
+    end
   end
 
   describe "action tools" do

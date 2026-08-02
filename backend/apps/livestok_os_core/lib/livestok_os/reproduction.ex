@@ -244,7 +244,8 @@ defmodule LivestokOs.Reproduction do
   def list_active_gestations(farm_id) do
     from(g in Gestation,
       where: g.farm_id == ^farm_id and g.status == :active,
-      order_by: [asc: g.expected_calving_date]
+      order_by: [asc: g.expected_calving_date],
+      preload: [:cow]
     )
     |> Repo.all()
   end

@@ -32,7 +32,8 @@ defmodule LivestokOsCore.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:pgvector, "~> 0.4.0"},
       {:swoosh, "~> 1.16"},
-      {:jason, "~> 1.2"}
+      {:jason, "~> 1.2"},
+      {:tzdata, "~> 1.1"}
     ]
   end
 end

@@ -22,7 +22,8 @@ defmodule LivestokOs.AI.ConsultSession do
 
   require Logger
 
-  alias LivestokOs.AI.{CaseHistoryFormatter, Grounding, LLMConfig, LocalResponder, Retrieval}
+  alias LivestokOs.AI.{CaseHistoryFormatter, Grounding, LLMConfig, LocalResponder, ResearchGaps, Retrieval}
+  alias LivestokOs.{FarmClock, Inventory}
 
   @idle_timeout_ms 30 * 60 * 1_000
   @max_full_turns 10
@@ -129,6 +130,21 @@ defmodule LivestokOs.AI.ConsultSession do
         respond_locally(user_message, retrieval, classified)
       end
 
+    case result do
+      {:ok, reply} ->
+        ResearchGaps.maybe_log_from_consult(
+          state.farm_id,
+          state.cow_id,
+          user_message,
+          reply,
+          case_history_events: retrieval.case_history.summary.total_events,
+          classified: classified
+        )
+
+      _ ->
+        :ok
+    end
+
     :telemetry.execute(
       [:livestok_os, :ai, :consult_completed],
       %{count: 1},
@@ -198,13 +214,33 @@ defmodule LivestokOs.AI.ConsultSession do
   end
 
   defp serialize_source(%{source_type: type, data: data}) do
-    %{source_type: Atom.to_string(type), data: data}
+    %{source_type: Atom.to_string(type), data: json_safe(data)}
   end
+
+  defp json_safe(%LivestokOs.AI.ConfirmedCase{} = c),
+    do: LivestokOs.AI.ConfirmedCase.to_public_map(c)
+
+  defp json_safe(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+  defp json_safe(%Date{} = d), do: Date.to_iso8601(d)
+
+  defp json_safe(data) when is_map(data) do
+    data
+    |> Map.drop([:__meta__, "__meta__", :__struct__, "__struct__"])
+    |> Enum.reject(fn {k, _} ->
+      k in [:situation_embedding, "situation_embedding"]
+    end)
+    |> Map.new(fn {k, v} -> {k, json_safe(v)} end)
+  end
+
+  defp json_safe(list) when is_list(list), do: Enum.map(list, &json_safe/1)
+  defp json_safe(other), do: other
 
   defp build_prompt(state, retrieval, classified, user_message) do
     system_prompt = load_system_prompt()
     baseline = load_baseline_knowledge()
     case_history = retrieval.case_history
+    farm = Inventory.get_farm!(state.farm_id)
+    clock = FarmClock.context(farm)
 
     case_summary =
       "Cow #{state.cow_id} on farm #{state.farm_id}: " <>
@@ -221,6 +257,7 @@ defmodule LivestokOs.AI.ConsultSession do
 
     [
       %{role: "system", content: system_prompt},
+      %{role: "system", content: clock.prompt},
       %{role: "system", content: "Baseline veterinary knowledge:\n#{baseline}"},
       %{role: "system", content: "Case history summary: #{case_summary}"},
       %{role: "system", content: thinking_note},

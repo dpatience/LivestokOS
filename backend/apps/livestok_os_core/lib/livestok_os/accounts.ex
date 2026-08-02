@@ -46,8 +46,12 @@ defmodule LivestokOs.Accounts do
       %User{}
 
   """
-  def get_user_by_email(email) do
-    Repo.get_by(User, email: email)
+  def get_user_by_email(email) when is_binary(email) do
+    normalized = String.downcase(email)
+
+    User
+    |> where([u], fragment("lower(?)", u.email) == ^normalized)
+    |> Repo.one()
   end
 
   @doc """

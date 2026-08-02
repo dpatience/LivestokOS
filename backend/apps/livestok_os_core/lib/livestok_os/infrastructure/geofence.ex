@@ -36,4 +36,37 @@ defmodule LivestokOs.Infrastructure.Geofence do
     ])
     |> validate_required([:name, :enforcement_scope, :geometry])
   end
+
+  @doc false
+  def update_changeset(geofence, attrs) do
+    geofence
+    |> cast(attrs, [
+      :name,
+      :enforcement_scope,
+      :geometry,
+      :is_active,
+      :description,
+      :soil_type_factor,
+      :soil_classification
+    ])
+    |> validate_required([:name])
+    |> validate_geometry()
+  end
+
+  defp validate_geometry(changeset) do
+    case get_change(changeset, :geometry) do
+      nil ->
+        changeset
+
+      %{"type" => "polygon", "coordinates" => coords} when is_list(coords) ->
+        if length(coords) >= 3 do
+          changeset
+        else
+          add_error(changeset, :geometry, "polygon must have at least 3 points")
+        end
+
+      _ ->
+        changeset
+    end
+  end
 end

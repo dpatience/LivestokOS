@@ -111,6 +111,8 @@ defmodule LivestokOs.Agent.Session do
 
     case run_loop(messages, scope, [], [], @max_tool_rounds) do
       {:ok, reply, transcript, actions} ->
+        LivestokOs.AI.ResearchGaps.maybe_log_from_agent(state.farm_id, text, actions)
+
         # Persist the turn (minus the per-turn system prompt) for context.
         new_history = state.history ++ [user | transcript]
 

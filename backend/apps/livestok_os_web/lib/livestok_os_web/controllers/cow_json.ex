@@ -28,6 +28,7 @@ defmodule LivestokOsWeb.CowJSON do
       health_score: cow.health_score,
       current_state: cow.current_state,
       farm_id: cow.farm_id,
+      assigned_paddock_id: cow.assigned_paddock_id,
       # placeholder, assuming average weight
       weight: 500,
       # legacy key kept for existing consumers

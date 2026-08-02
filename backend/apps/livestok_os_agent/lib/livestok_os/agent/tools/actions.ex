@@ -12,7 +12,7 @@ defmodule LivestokOs.Agent.Tools.Actions do
 
   import Ecto.Query, warn: false
 
-  alias LivestokOs.{Inventory, Operations, Paddocks, Repo}
+  alias LivestokOs.{Diary, Inventory, Operations, Paddocks, Reproduction, Repo}
   alias LivestokOs.Agent.{Memory, Resolve, Tool}
   alias LivestokOs.Agent.Tools.Serialize
   alias LivestokOs.Fleet
@@ -203,6 +203,95 @@ defmodule LivestokOs.Agent.Tools.Actions do
           required: ["content"]
         },
         handler: &remember_fact/2
+      },
+      %Tool{
+        name: "log_diary_entry",
+        description:
+          "Log a field diary note (handling, health, feed, reproduction, fence, or general observation). Appears in Consult history and diary list.",
+        tier: :write,
+        parameters: %{
+          type: "object",
+          properties: %{
+            note: %{type: "string", description: "What happened — plain language"},
+            category: %{
+              type: "string",
+              enum: ["handling", "health", "feed", "repro", "fence", "note"]
+            },
+            identifier: %{
+              type: "string",
+              description: "Optional cow ear tag, name, or id the note is about"
+            }
+          },
+          required: ["note"]
+        },
+        handler: &log_diary_entry/2
+      },
+      %Tool{
+        name: "log_breeding",
+        description:
+          "Record an AI or natural breeding/insemination event for a cow. Outcome starts pending until pregnancy is confirmed.",
+        tier: :write,
+        parameters: %{
+          type: "object",
+          properties: %{
+            identifier: %{type: "string", description: "Cow ear tag, name, or id"},
+            insemination_date: %{type: "string", description: "ISO date YYYY-MM-DD"},
+            method: %{type: "string", enum: ["ai", "natural"]},
+            sire_reference: %{type: "string", description: "Optional bull or semen batch id"}
+          },
+          required: ["identifier", "insemination_date"]
+        },
+        handler: &log_breeding/2
+      },
+      %Tool{
+        name: "confirm_pregnancy",
+        description:
+          "Confirm a pending breeding as pregnant — creates gestation + dry-off schedule (283-day calving projection).",
+        tier: :write,
+        parameters: %{
+          type: "object",
+          properties: %{
+            breeding_record_id: %{type: "integer", description: "Breeding record id"},
+            identifier: %{
+              type: "string",
+              description: "Alternatively: cow tag/name — confirms most recent pending breeding"
+            }
+          },
+          required: []
+        },
+        handler: &confirm_pregnancy/2
+      },
+      %Tool{
+        name: "record_calving",
+        description:
+          "Record a calving event for a dam cow. Closes active gestation and raises a calving alert.",
+        tier: :write,
+        parameters: %{
+          type: "object",
+          properties: %{
+            identifier: %{type: "string", description: "Dam cow ear tag, name, or id"},
+            difficulty: %{type: "string", enum: ["easy", "assisted", "veterinary"]},
+            birth_weight_kg: %{type: "number"},
+            notes: %{type: "string"}
+          },
+          required: ["identifier"]
+        },
+        handler: &record_calving/2
+      },
+      %Tool{
+        name: "log_milking",
+        description: "Log a manual milking yield (liters) for a cow on a date.",
+        tier: :write,
+        parameters: %{
+          type: "object",
+          properties: %{
+            identifier: %{type: "string", description: "Cow ear tag, name, or id"},
+            milking_date: %{type: "string", description: "ISO date YYYY-MM-DD, default today"},
+            yield_liters: %{type: "number", description: "Liters collected"}
+          },
+          required: ["identifier", "yield_liters"]
+        },
+        handler: &log_milking/2
       },
       %Tool{
         name: "forget_farm_fact",
@@ -405,6 +494,171 @@ defmodule LivestokOs.Agent.Tools.Actions do
     case Memory.forget(farm_id, fact_id) do
       {:ok, fact} -> {:ok, %{forgotten: Serialize.fact(fact)}}
       {:error, :not_found} -> {:error, "No farm fact with id #{fact_id}."}
+    end
+  end
+
+  defp log_diary_entry(args, %{farm_id: farm_id, user_id: user_id}) do
+    with {:ok, cow_id} <- optional_cow_id(farm_id, args["identifier"]),
+         {:ok, entry} <-
+           Diary.create_entry(%{
+             "farm_id" => farm_id,
+             "user_id" => user_id,
+             "cow_id" => cow_id,
+             "category" => args["category"] || "note",
+             "note" => args["note"],
+             "recorded_at" => DateTime.utc_now()
+           }) do
+      {:ok,
+       %{
+         logged: %{
+           id: entry.id,
+           category: entry.category,
+           cow_id: entry.cow_id,
+           note: entry.note,
+           recorded_at: Serialize.iso(entry.recorded_at)
+         }
+       }}
+    else
+      {:error, %Ecto.Changeset{} = changeset} -> {:error, changeset_message(changeset)}
+      {:error, reason} when is_binary(reason) -> {:error, reason}
+    end
+  end
+
+  defp optional_cow_id(_farm_id, nil), do: {:ok, nil}
+  defp optional_cow_id(_farm_id, ""), do: {:ok, nil}
+
+  defp optional_cow_id(farm_id, identifier) do
+    case resolve_animal(farm_id, identifier) do
+      {:ok, cow} -> {:ok, cow.id}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp log_breeding(args, %{farm_id: farm_id}) do
+    with {:ok, cow_id} <- optional_cow_id(farm_id, args["identifier"]),
+         {:ok, record} <-
+           Reproduction.create_breeding_record(%{
+             "cow_id" => cow_id,
+             "farm_id" => farm_id,
+             "insemination_date" => args["insemination_date"],
+             "method" => args["method"] || "ai",
+             "sire_reference" => args["sire_reference"]
+           }) do
+      {:ok,
+       %{
+         breeding_record: %{
+           id: record.id,
+           cow_id: record.cow_id,
+           insemination_date: Date.to_iso8601(record.insemination_date),
+           method: to_string(record.method),
+           outcome: to_string(record.outcome)
+         }
+       }}
+    else
+      {:error, %Ecto.Changeset{} = cs} -> {:error, changeset_message(cs)}
+      {:error, reason} when is_binary(reason) -> {:error, reason}
+    end
+  end
+
+  defp confirm_pregnancy(args, %{farm_id: farm_id}) do
+    with {:ok, record} <- resolve_breeding_record(farm_id, args) do
+      case Reproduction.confirm_pregnancy(record) do
+        {:ok, gestation} ->
+          {:ok,
+           %{
+             gestation: %{
+               id: gestation.id,
+               cow_id: gestation.cow_id,
+               expected_calving_date: Date.to_iso8601(gestation.expected_calving_date),
+               status: to_string(gestation.status)
+             }
+           }}
+
+        {:error, reason} ->
+          {:error, humanize_error(reason)}
+      end
+    end
+  end
+
+  defp resolve_breeding_record(farm_id, %{"breeding_record_id" => id}) when is_integer(id) do
+    {:ok, Reproduction.get_breeding_record!(id, farm_id)}
+  rescue
+    Ecto.NoResultsError -> {:error, "No breeding record #{id} on this farm."}
+  end
+
+  defp resolve_breeding_record(farm_id, %{"breeding_record_id" => id}) when is_binary(id) do
+    resolve_breeding_record(farm_id, %{"breeding_record_id" => String.to_integer(id)})
+  end
+
+  defp resolve_breeding_record(farm_id, %{"identifier" => identifier}) when is_binary(identifier) do
+    with {:ok, cow} <- resolve_animal(farm_id, identifier) do
+      case Reproduction.list_breeding_records_for_cow(cow.id, farm_id)
+           |> Enum.find(&(&1.outcome == :pending)) do
+        nil -> {:error, "No pending breeding record for #{identifier}."}
+        record -> {:ok, record}
+      end
+    end
+  end
+
+  defp resolve_breeding_record(_farm_id, _args) do
+    {:error, "Provide breeding_record_id or cow identifier."}
+  end
+
+  defp record_calving(args, %{farm_id: farm_id}) do
+    with {:ok, cow} <- resolve_animal(farm_id, args["identifier"]),
+         {:ok, event} <-
+           Reproduction.record_calving_event(%{
+             "cow_id" => cow.id,
+             "farm_id" => farm_id,
+             "occurred_at" => DateTime.utc_now(),
+             "difficulty" => args["difficulty"] || "easy",
+             "birth_weight_kg" => args["birth_weight_kg"],
+             "notes" => args["notes"]
+           }) do
+      {:ok,
+       %{
+         calving: %{
+           id: event.id,
+           cow_id: event.cow_id,
+           difficulty: to_string(event.difficulty),
+           occurred_at: Serialize.iso(event.occurred_at)
+         }
+       }}
+    else
+      {:error, %Ecto.Changeset{} = cs} -> {:error, changeset_message(cs)}
+      {:error, reason} when is_binary(reason) -> {:error, reason}
+      {:error, reason} -> {:error, humanize_error(reason)}
+    end
+  end
+
+  defp log_milking(args, %{farm_id: farm_id}) do
+    date =
+      case args["milking_date"] do
+        d when is_binary(d) -> Date.from_iso8601!(d)
+        _ -> Date.utc_today()
+      end
+
+    with {:ok, cow} <- resolve_animal(farm_id, args["identifier"]),
+         {:ok, record} <-
+           Reproduction.create_lactation_record(%{
+             "cow_id" => cow.id,
+             "farm_id" => farm_id,
+             "milking_date" => date,
+             "yield_liters" => args["yield_liters"],
+             "source" => "manual"
+           }) do
+      {:ok,
+       %{
+         lactation: %{
+           id: record.id,
+           cow_id: record.cow_id,
+           milking_date: Date.to_iso8601(record.milking_date),
+           yield_liters: record.yield_liters
+         }
+       }}
+    else
+      {:error, %Ecto.Changeset{} = cs} -> {:error, changeset_message(cs)}
+      {:error, reason} when is_binary(reason) -> {:error, reason}
     end
   end
 

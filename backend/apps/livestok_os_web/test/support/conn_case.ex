@@ -72,4 +72,31 @@ defmodule LivestokOsWeb.ConnCase do
     conn
     |> Plug.Conn.put_req_header("authorization", "Bearer #{token}")
   end
+
+  @doc """
+  Authenticates as platform super_admin for `/api/admin/*` tests.
+  """
+  def authenticate_admin(conn) do
+    user =
+      case LivestokOs.Accounts.get_user_by_email("admin-test@livestok.os") do
+        nil ->
+          {:ok, user} =
+            LivestokOs.Accounts.create_user(%{
+              email: "admin-test@livestok.os",
+              name: "Admin Test",
+              password: "password123",
+              role: "super_admin"
+            })
+
+          user
+
+        user ->
+          user
+      end
+
+    {:ok, token, _claims} = LivestokOs.Guardian.encode_and_sign(user)
+
+    conn
+    |> Plug.Conn.put_req_header("authorization", "Bearer #{token}")
+  end
 end

@@ -1,0 +1,13 @@
+idf_component_register(
+  SRCS
+    "app_main.c"
+    "../../src/codec/gps_collar_v1.c"
+    "../../src/behavior/behavior.c"
+    "../../src/deterrent/deterrent.c"
+    "../../src/sensors/gps_nmea.c"
+    "../../src/storage/storage.c"
+    "../../src/app/collar_cycle.c"
+  INCLUDE_DIRS
+    "../../include"
+    "."
+)
