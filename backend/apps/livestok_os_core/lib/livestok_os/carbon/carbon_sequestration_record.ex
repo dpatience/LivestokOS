@@ -53,7 +53,10 @@ defmodule LivestokOs.Carbon.CarbonSequestrationRecord do
     ])
     |> validate_number(:soil_type_factor, greater_than: 0.0)
     |> validate_number(:ndvi_score, greater_than_or_equal_to: -1.0, less_than_or_equal_to: 1.0)
-    |> validate_number(:compliance_score, greater_than_or_equal_to: 0.0, less_than_or_equal_to: 1.0)
+    |> validate_number(:compliance_score,
+      greater_than_or_equal_to: 0.0,
+      less_than_or_equal_to: 1.0
+    )
     |> validate_number(:carbon_tco2e, greater_than_or_equal_to: 0.0)
     |> assoc_constraint(:paddock)
     |> assoc_constraint(:farm)

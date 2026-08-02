@@ -10,6 +10,10 @@ defmodule LivestokOs.AI.MockLLMClient do
     {:ok, "Mock veterinary assistant response based on provided data."}
   end
 
+  def chat_with_tools(_messages, _tools, _opts \\ []) do
+    {:ok, %{content: "Mock agent response.", tool_calls: []}}
+  end
+
   def embed(_text) do
     {:ok, @embedding}
   end

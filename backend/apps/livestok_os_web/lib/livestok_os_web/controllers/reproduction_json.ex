@@ -1,6 +1,11 @@
 defmodule LivestokOsWeb.ReproductionJSON do
-  alias LivestokOs.Reproduction.{BreedingRecord, CalvingEvent, DryOffSchedule, Gestation,
-                                   LactationRecord}
+  alias LivestokOs.Reproduction.{
+    BreedingRecord,
+    CalvingEvent,
+    DryOffSchedule,
+    Gestation,
+    LactationRecord
+  }
 
   def index_breeding(%{breeding_records: records}) do
     %{data: for(r <- records, do: breeding_data(r))}

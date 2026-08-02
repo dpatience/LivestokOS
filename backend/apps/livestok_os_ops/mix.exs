@@ -34,7 +34,11 @@ defmodule LivestokOsOps.MixProject do
       # Required for Jason.encode! in GeofenceEnforcer (PostGIS GeoJSON polygon check).
       {:jason, "~> 1.2"},
       # Required for HerdCentroidWorker Oban.Worker behaviour.
-      {:oban, "~> 2.23"}
+      {:oban, "~> 2.23"},
+      # Real-time alert broadcast to Phoenix channels (web app subscribes).
+      {:phoenix_pubsub, "~> 2.1"},
+      # HTTP client for the feed-robot controller adapter.
+      {:req, "~> 0.5"}
     ]
   end
 end

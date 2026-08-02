@@ -1,0 +1,84 @@
+# LivestokOS backend release.
+# Build and import the image on the K3s node first:
+#   docker build -t livestok-os/backend:latest .
+#   docker save livestok-os/backend:latest | sudo k3s ctr images import -
+apiVersion: v1
+kind: Service
+metadata:
+  name: livestok-backend
+  namespace: livestok-os
+spec:
+  selector:
+    app: livestok-backend
+  ports:
+    - port: 80
+      targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: livestok-backend
+  namespace: livestok-os
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: livestok-backend
+  template:
+    metadata:
+      labels:
+        app: livestok-backend
+    spec:
+      containers:
+        - name: backend
+          image: livestok-os/backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - secretRef:
+                name: livestok-os-secrets
+          env:
+            - name: PHX_SERVER
+              value: "true"
+            - name: PORT
+              value: "4000"
+            - name: PHX_HOST
+              value: "livestok.local"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 4000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 4000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+---
+# Traefik (bundled with K3s) ingress. Pair with cloudflared for a secure
+# tunnel instead of exposing ports on the farm router.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: livestok-backend
+  namespace: livestok-os
+spec:
+  rules:
+    - host: livestok.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: livestok-backend
+                port:
+                  number: 80

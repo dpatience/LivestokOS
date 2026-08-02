@@ -28,8 +28,22 @@ defmodule LivestokOs.Carbon.CarbonLedgerEntry do
   @doc false
   def changeset(entry, attrs) do
     entry
-    |> cast(attrs, [:farm_id, :record_type, :record_id, :content_hash, :previous_hash, :chain_hash])
-    |> validate_required([:farm_id, :record_type, :record_id, :content_hash, :previous_hash, :chain_hash])
+    |> cast(attrs, [
+      :farm_id,
+      :record_type,
+      :record_id,
+      :content_hash,
+      :previous_hash,
+      :chain_hash
+    ])
+    |> validate_required([
+      :farm_id,
+      :record_type,
+      :record_id,
+      :content_hash,
+      :previous_hash,
+      :chain_hash
+    ])
     |> assoc_constraint(:farm)
   end
 end

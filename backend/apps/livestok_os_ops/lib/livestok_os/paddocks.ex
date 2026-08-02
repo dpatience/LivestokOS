@@ -205,7 +205,10 @@ defmodule LivestokOs.Paddocks do
 
   defp compute_centroid(cows) do
     count = length(cows)
-    {sum_lat, sum_lng} = Enum.reduce(cows, {0.0, 0.0}, fn {_id, lat, lng}, {a, b} -> {a + lat, b + lng} end)
+
+    {sum_lat, sum_lng} =
+      Enum.reduce(cows, {0.0, 0.0}, fn {_id, lat, lng}, {a, b} -> {a + lat, b + lng} end)
+
     {sum_lat / count, sum_lng / count}
   end
 

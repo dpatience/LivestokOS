@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs pending migrations, then starts the release with the HTTP server on.
+set -eu
+cd -P -- "$(dirname -- "$0")/.."
+PHX_SERVER=true
+export PHX_SERVER
+./bin/migrate
+exec ./bin/livestok_os start

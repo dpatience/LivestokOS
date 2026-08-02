@@ -39,11 +39,10 @@ config :phoenix,
 # Oban: inline mode runs jobs synchronously in tests (no background workers needed)
 config :livestok_os_ingest, Oban, testing: :inline
 
-# Disable the periodic GrazingPressureWorker in tests to avoid spurious DB
-# queries and scheduling noise during the test suite.
-config :livestok_os_ops, start_grazing_worker: false
-
 # AI app: use mock LLM client in tests
 config :livestok_os_ai, :llm_client, LivestokOs.AI.MockLLMClient
+
+# Research ingestion: no-op fetcher so tests never call OpenAlex.
+config :livestok_os_ai, :research_fetcher, LivestokOs.AI.ResearchIngestionWorker
 config :livestok_os_ai, :llm_api_key, "test-key"
 config :livestok_os_ai, :llm_api_base_url, "http://localhost:9999/v1"

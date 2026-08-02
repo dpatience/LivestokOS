@@ -170,7 +170,10 @@ defmodule LivestokOs.AI.CaseMemory do
   end
 
   defp keyword_terms(query) do
-    stop = MapSet.new(~w(the a an is are was were what how when why this that for and or but with from about))
+    stop =
+      MapSet.new(
+        ~w(the a an is are was were what how when why this that for and or but with from about)
+      )
 
     query
     |> String.downcase()

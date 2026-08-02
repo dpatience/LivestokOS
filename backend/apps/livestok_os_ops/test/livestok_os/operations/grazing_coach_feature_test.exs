@@ -72,7 +72,12 @@ defmodule LivestokOs.Operations.GrazingCoachFeatureTest do
       LivestokOs.Infrastructure.create_geofence(%{
         name: "Zero Grazing Paddock",
         enforcement_scope: "keep_in",
-        geometry: %{"type" => "circle", "center_lat" => 0.0, "center_lng" => 0.0, "radius_m" => 100.0},
+        geometry: %{
+          "type" => "circle",
+          "center_lat" => 0.0,
+          "center_lng" => 0.0,
+          "radius_m" => 100.0
+        },
         is_active: true,
         farm_id: farm.id
       })
@@ -85,6 +90,7 @@ defmodule LivestokOs.Operations.GrazingCoachFeatureTest do
     GrazingCoach.check_grazing_pressure()
 
     import Ecto.Query
+
     alert_count =
       LivestokOs.Repo.one(
         from(a in LivestokOs.Operations.Alert,

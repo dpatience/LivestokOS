@@ -25,7 +25,8 @@ defmodule LivestokOs.AI.LocalResponder do
         {:ok, build_reply(greeting_text(case_history, llm_fallback), classified)}
 
       case_history.summary.total_events > 0 and activity_question?(user_message) ->
-        {:ok, build_reply(summarize_activity(case_history, llm_fallback), classified, local_only: true)}
+        {:ok,
+         build_reply(summarize_activity(case_history, llm_fallback), classified, local_only: true)}
 
       match = List.first(retrieval.confirmed_cases) ->
         {:ok,
@@ -75,7 +76,15 @@ defmodule LivestokOs.AI.LocalResponder do
 
   defp activity_question?(msg) do
     msg = String.downcase(msg)
-    String.contains?(msg, ["activity", "recent", "happening", "history", "last few days", "timeline"])
+
+    String.contains?(msg, [
+      "activity",
+      "recent",
+      "happening",
+      "history",
+      "last few days",
+      "timeline"
+    ])
   end
 
   defp summarize_activity(case_history, llm_fallback) do
@@ -103,7 +112,7 @@ defmodule LivestokOs.AI.LocalResponder do
       end
 
     """
-    I can't fully interpret your question without a connected reasoning model yet. Here is what we have recorded for this cow:
+    I can't fully interpret your question without a connected reasoning model yet. Here's what we have recorded for this cow:
 
     #{body}
 

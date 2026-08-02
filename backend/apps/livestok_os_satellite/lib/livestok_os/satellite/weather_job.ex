@@ -47,7 +47,10 @@ defmodule LivestokOs.Satellite.WeatherJob do
           insert_projection(paddock_id, farm_id, ndvi, forecast)
 
         {:error, reason} ->
-          Logger.warning("[WeatherJob] Provider error for paddock #{paddock_id}: #{inspect(reason)}")
+          Logger.warning(
+            "[WeatherJob] Provider error for paddock #{paddock_id}: #{inspect(reason)}"
+          )
+
           {:error, reason}
       end
     end
@@ -126,9 +129,7 @@ defmodule LivestokOs.Satellite.WeatherJob do
 
     case Repo.insert(GrassRecoveryProjection.changeset(%GrassRecoveryProjection{}, attrs)) do
       {:ok, proj} ->
-        Logger.info(
-          "[WeatherJob] Projection: paddock #{paddock_id} recovers in #{days} days"
-        )
+        Logger.info("[WeatherJob] Projection: paddock #{paddock_id} recovers in #{days} days")
         {:ok, proj}
 
       {:error, cs} ->
@@ -138,6 +139,10 @@ defmodule LivestokOs.Satellite.WeatherJob do
   end
 
   defp provider_module do
-    Application.get_env(:livestok_os_satellite, :provider, LivestokOs.Satellite.MockProvider)
+    Application.get_env(
+      :livestok_os_satellite,
+      :weather_provider,
+      Application.get_env(:livestok_os_satellite, :provider, LivestokOs.Satellite.MockProvider)
+    )
   end
 end

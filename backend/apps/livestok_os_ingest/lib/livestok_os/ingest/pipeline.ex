@@ -8,13 +8,14 @@ defmodule LivestokOs.Ingest.Pipeline do
 
   Each message carries pre-validated reading attributes. The pipeline:
   1. Persists the sensor reading via `LivestokOs.Telemetry`
-  2. Dispatches the reading to the cow's Digital Twin GenServer
+  2. Runs the canonical post-ingest hooks (zone tracking, geofence
+     enforcement, daily analysis, digital-twin push) — the same hooks the
+     HTTP telemetry path runs, so both ingest paths behave identically
   """
   use Broadway
 
   alias LivestokOs.Ingest.Producer
   alias LivestokOs.Telemetry
-  alias LivestokOs.DigitalTwin.CowProcess
 
   require Logger
 
@@ -66,17 +67,8 @@ defmodule LivestokOs.Ingest.Pipeline do
     farm_id = attrs["farm_id"] || attrs[:farm_id]
 
     case Telemetry.create_sensor_reading(attrs) do
-      {:ok, _reading} ->
-        if cow_id do
-          CowProcess.push_telemetry(cow_id, %{
-            behavior_label: attrs["behavior_label"] || attrs["activity"],
-            latitude: attrs["latitude"],
-            longitude: attrs["longitude"],
-            speed_mps: attrs["speed_mps"],
-            battery_level: attrs["battery_level"],
-            timestamp: attrs["timestamp"]
-          })
-        end
+      {:ok, reading} ->
+        Telemetry.run_post_ingest_hooks(reading)
 
         :telemetry.execute(
           [:livestok_os, :ingest, :reading_processed],
@@ -88,8 +80,15 @@ defmodule LivestokOs.Ingest.Pipeline do
 
         :ok
 
-      {:error, changeset} ->
-        {:error, {:insert_failed, changeset}}
+      {:error, %Ecto.Changeset{} = changeset} ->
+        if duplicate_reading?(changeset) do
+          # Idempotent ingest: gateways may re-deliver frames (store-and-forward
+          # retries). Duplicates are acked without side effects.
+          Logger.debug("Ingest pipeline skipped duplicate reading for cow #{inspect(cow_id)}")
+          :ok
+        else
+          {:error, {:insert_failed, changeset}}
+        end
     end
   end
 
@@ -99,5 +98,13 @@ defmodule LivestokOs.Ingest.Pipeline do
     )
 
     {:error, :invalid_message_format}
+  end
+
+  defp duplicate_reading?(%Ecto.Changeset{errors: errors}) do
+    Enum.any?(errors, fn
+      {_field, {_msg, opts}} ->
+        opts[:constraint] == :unique and
+          to_string(opts[:constraint_name] || "") == "sensor_readings_device_timestamp_index"
+    end)
   end
 end

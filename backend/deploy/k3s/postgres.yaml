@@ -1,0 +1,71 @@
+# On-farm PostgreSQL with PostGIS + pgvector.
+# Build and import the image on the K3s node first:
+#   docker build -f db.Dockerfile -t livestok-os/db:16 .
+#   docker save livestok-os/db:16 | sudo k3s ctr images import -
+apiVersion: v1
+kind: Service
+metadata:
+  name: livestok-db
+  namespace: livestok-os
+spec:
+  selector:
+    app: livestok-db
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: livestok-db
+  namespace: livestok-os
+spec:
+  serviceName: livestok-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: livestok-db
+  template:
+    metadata:
+      labels:
+        app: livestok-db
+    spec:
+      containers:
+        - name: postgres
+          image: livestok-os/db:16
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: livestok_os_prod
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: livestok-os-secrets
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "livestok_os_prod"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path # K3s default provisioner
+        resources:
+          requests:
+            storage: 20Gi

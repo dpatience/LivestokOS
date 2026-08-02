@@ -1,0 +1,55 @@
+name: livestok-os
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: db.Dockerfile
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-livestok_os_prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-livestok_os_prod}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ecto://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db/${POSTGRES_DB:-livestok_os_prod}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?generate with: mix phx.gen.secret}
+      GUARDIAN_SECRET_KEY: ${GUARDIAN_SECRET_KEY:?generate with: mix phx.gen.secret}
+      QR_SECRET: ${QR_SECRET:?set a QR/HMAC signing secret}
+      PHX_HOST: ${PHX_HOST:-localhost}
+      PHX_SERVER: "true"
+      PORT: "4000"
+      # Livestock AI — OpenAI-compatible endpoint (Crusoe, OpenRouter, NIM, Ollama…)
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_BASE_URL: ${LLM_API_BASE_URL:-}
+      LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-}
+      LLM_THINKING_MODEL: ${LLM_THINKING_MODEL:-}
+      LLM_EMBED_MODEL: ${LLM_EMBED_MODEL:-}
+      # Satellite provider (optional; mock provider used when unset)
+      SATELLITE_API_KEY: ${SATELLITE_API_KEY:-}
+      SATELLITE_CLIENT_ID: ${SATELLITE_CLIENT_ID:-}
+      SATELLITE_CLIENT_SECRET: ${SATELLITE_CLIENT_SECRET:-}
+      # ChirpStack LoRaWAN network server (optional)
+      CHIRPSTACK_MQTT_HOST: ${CHIRPSTACK_MQTT_HOST:-}
+      CHIRPSTACK_MQTT_PORT: ${CHIRPSTACK_MQTT_PORT:-1883}
+      CHIRPSTACK_API_URL: ${CHIRPSTACK_API_URL:-}
+      CHIRPSTACK_API_TOKEN: ${CHIRPSTACK_API_TOKEN:-}
+    ports:
+      - "4000:4000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

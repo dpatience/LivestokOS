@@ -7,7 +7,25 @@ defmodule LivestokOs.Umbrella.MixProject do
       version: "0.1.0",
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      deps: deps()
+      deps: deps(),
+      releases: releases()
+    ]
+  end
+
+  defp releases do
+    [
+      livestok_os: [
+        applications: [
+          livestok_os_core: :permanent,
+          livestok_os_ingest: :permanent,
+          livestok_os_twin: :permanent,
+          livestok_os_ops: :permanent,
+          livestok_os_satellite: :permanent,
+          livestok_os_ai: :permanent,
+          livestok_os_agent: :permanent,
+          livestok_os_web: :permanent
+        ]
+      ]
     ]
   end
 

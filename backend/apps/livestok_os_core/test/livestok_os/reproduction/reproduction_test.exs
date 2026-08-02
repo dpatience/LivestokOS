@@ -331,7 +331,12 @@ defmodule LivestokOs.ReproductionTest do
 
       summary = Reproduction.lactation_summary(cow.id, farm.id, ~D[2026-01-01], ~D[2026-12-31])
 
-      assert summary == %{total_liters: 0.0, avg_daily_liters: 0.0, peak_liters: 0.0, record_count: 0}
+      assert summary == %{
+               total_liters: 0.0,
+               avg_daily_liters: 0.0,
+               peak_liters: 0.0,
+               record_count: 0
+             }
     end
 
     test "summary is farm-scoped (another farm's records are excluded)" do

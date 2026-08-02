@@ -37,7 +37,11 @@ defmodule LivestokOs.Infrastructure.GeofenceEnforcerTest do
   end
 
   describe "polygon containment — keep_in paddock" do
-    test "cow INSIDE polygon produces no geofence event or alert", %{cow: cow, device: device, geofence: geofence} do
+    test "cow INSIDE polygon produces no geofence event or alert", %{
+      cow: cow,
+      device: device,
+      geofence: geofence
+    } do
       reading = build_reading(cow.id, device.id, _lat = 0.0, _lng = 0.0)
       result = GeofenceEnforcer.check(reading)
 
@@ -82,7 +86,11 @@ defmodule LivestokOs.Infrastructure.GeofenceEnforcerTest do
       assert String.contains?(hd(rtp_alerts).message, geofence.name)
     end
 
-    test "breach is deduplicated within 5-minute window", %{cow: cow, device: device, geofence: geofence} do
+    test "breach is deduplicated within 5-minute window", %{
+      cow: cow,
+      device: device,
+      geofence: geofence
+    } do
       reading = build_reading(cow.id, device.id, 5.0, 5.0)
 
       GeofenceEnforcer.check(reading)

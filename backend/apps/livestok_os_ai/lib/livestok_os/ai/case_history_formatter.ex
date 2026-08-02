@@ -47,7 +47,9 @@ defmodule LivestokOs.AI.CaseHistoryFormatter do
     |> Enum.join("\n\n")
   end
 
-  def format_cow_own_data(data) when is_map(data), do: format_cow_own_data(normalize_own_data(data))
+  def format_cow_own_data(data) when is_map(data),
+    do: format_cow_own_data(normalize_own_data(data))
+
   def format_cow_own_data(_), do: "No detailed records available."
 
   @doc "Formats a single timeline entry map."
@@ -75,7 +77,10 @@ defmodule LivestokOs.AI.CaseHistoryFormatter do
   def source_type_label(:cross_farm_pattern), do: "Similar confirmed cases"
   def source_type_label(:research_corpus), do: "Research articles"
   def source_type_label(type) when is_atom(type), do: humanize_atom(type)
-  def source_type_label(type) when is_binary(type), do: String.replace(type, "_", " ") |> String.capitalize()
+
+  def source_type_label(type) when is_binary(type),
+    do: String.replace(type, "_", " ") |> String.capitalize()
+
   def source_type_label(_), do: "Farm records"
 
   # ---- internals ----
@@ -183,7 +188,7 @@ defmodule LivestokOs.AI.CaseHistoryFormatter do
 
     parts =
       [
-        if(dose, do: "#{dose} mg #{type}"),
+        if(dose, do: "#{format_number(dose)} mg #{type}"),
         if(eff, do: "#{eff}% reported effectiveness")
       ]
       |> Enum.reject(&is_nil/1)
@@ -365,7 +370,8 @@ defmodule LivestokOs.AI.CaseHistoryFormatter do
 
   defp format_event_detail(_source, type, _data), do: humanize_atom(type)
 
-  defp source_label(source) when is_atom(source), do: Map.get(@source_labels, source, humanize_atom(source))
+  defp source_label(source) when is_atom(source),
+    do: Map.get(@source_labels, source, humanize_atom(source))
 
   defp source_label(source) when is_binary(source) do
     case Map.get(@source_labels, String.to_existing_atom(source)) do
@@ -403,6 +409,13 @@ defmodule LivestokOs.AI.CaseHistoryFormatter do
   defp format_date(%Date{} = d), do: Date.to_string(d)
   defp format_date(other) when not is_nil(other), do: to_string(other)
   defp format_date(_), do: nil
+
+  # Renders whole-number floats without the trailing ".0" (200.0 -> "200").
+  defp format_number(n) when is_float(n) do
+    if n == trunc(n), do: to_string(trunc(n)), else: to_string(n)
+  end
+
+  defp format_number(n), do: to_string(n)
 
   defp format_value(v) when is_atom(v), do: humanize_atom(v)
   defp format_value(v) when is_binary(v), do: v

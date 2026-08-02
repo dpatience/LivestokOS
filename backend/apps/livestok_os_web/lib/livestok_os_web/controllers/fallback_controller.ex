@@ -30,6 +30,13 @@ defmodule LivestokOsWeb.FallbackController do
     |> render(:"403")
   end
 
+  # Agent endpoints require a concrete farm scope (super admins must pass ?farm_id=).
+  def call(conn, {:error, :farm_scope_required}) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{error: "The agent needs a farm scope. Pass ?farm_id= when acting as super admin."})
+  end
+
   # This clause is an example of how to handle resources that cannot be found.
   def call(conn, {:error, :not_found}) do
     conn

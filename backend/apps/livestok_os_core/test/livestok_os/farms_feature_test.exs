@@ -140,5 +140,4 @@ defmodule LivestokOs.FarmsFeatureTest do
       refute Inventory.feature_enabled?(farm, :some_unknown_feature)
     end
   end
-
 end

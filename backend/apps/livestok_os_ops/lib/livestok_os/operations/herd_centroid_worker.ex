@@ -57,7 +57,8 @@ defmodule LivestokOs.Operations.HerdCentroidWorker do
     paddocks =
       Repo.all(
         from(g in Geofence,
-          where: g.farm_id == ^farm.id and g.is_active == true and g.enforcement_scope == "keep_in"
+          where:
+            g.farm_id == ^farm.id and g.is_active == true and g.enforcement_scope == "keep_in"
         )
       )
 
@@ -71,7 +72,9 @@ defmodule LivestokOs.Operations.HerdCentroidWorker do
 
       if length(cows_inside) > 0 do
         {centroid_lat, centroid_lng} = compute_centroid(cows_inside)
-        centroid_inside? = GeofenceEnforcer.point_inside?(centroid_lat, centroid_lng, paddock.geometry)
+
+        centroid_inside? =
+          GeofenceEnforcer.point_inside?(centroid_lat, centroid_lng, paddock.geometry)
 
         if not centroid_inside? and not recent_rotation_event?(paddock.id) do
           record_rotation_event(paddock, farm.id, centroid_lat, centroid_lng)
@@ -98,9 +101,12 @@ defmodule LivestokOs.Operations.HerdCentroidWorker do
 
   defp compute_centroid(cows) do
     count = length(cows)
-    {sum_lat, sum_lng} = Enum.reduce(cows, {0.0, 0.0}, fn {_id, lat, lng}, {acc_lat, acc_lng} ->
-      {acc_lat + lat, acc_lng + lng}
-    end)
+
+    {sum_lat, sum_lng} =
+      Enum.reduce(cows, {0.0, 0.0}, fn {_id, lat, lng}, {acc_lat, acc_lng} ->
+        {acc_lat + lat, acc_lng + lng}
+      end)
+
     {sum_lat / count, sum_lng / count}
   end
 
@@ -133,9 +139,7 @@ defmodule LivestokOs.Operations.HerdCentroidWorker do
         PaddockCompliance.on_rotation_event(event)
 
       {:error, cs} ->
-        Logger.warning(
-          "[HerdCentroid] Failed to record rotation event: #{inspect(cs.errors)}"
-        )
+        Logger.warning("[HerdCentroid] Failed to record rotation event: #{inspect(cs.errors)}")
     end
   end
 end

@@ -15,6 +15,7 @@ defmodule LivestokOs.Repo.Migrations.CreateGrassRecoveryProjections do
 
     create index(:grass_recovery_projections, [:paddock_id])
     create index(:grass_recovery_projections, [:farm_id])
+
     create index(:grass_recovery_projections, [:paddock_id, :projected_at],
              name: :grass_recovery_paddock_projected_idx
            )

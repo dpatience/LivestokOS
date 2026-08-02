@@ -180,7 +180,11 @@ defmodule LivestokOs.AI.CaseHistory do
         timestamp: d.administered_at,
         source: :inhibitor_dose,
         event_type: "inhibitor_administration",
-        data: %{type: d.inhibitor_type, dose_mg: d.dose_mg, effectiveness_pct: d.effectiveness_pct}
+        data: %{
+          type: d.inhibitor_type,
+          dose_mg: d.dose_mg,
+          effectiveness_pct: d.effectiveness_pct
+        }
       }
     end)
   end

@@ -52,9 +52,7 @@ defmodule LivestokOs.AI.OptimizationProposalWorker do
           Logger.debug("[OptimizationProposal] Skipped farm #{farm.id}: #{reason}")
 
         {:error, reason} ->
-          Logger.warning(
-            "[OptimizationProposal] Failed for farm #{farm.id}: #{inspect(reason)}"
-          )
+          Logger.warning("[OptimizationProposal] Failed for farm #{farm.id}: #{inspect(reason)}")
       end
     end)
 

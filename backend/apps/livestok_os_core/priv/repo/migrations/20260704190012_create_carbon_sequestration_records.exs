@@ -17,8 +17,9 @@ defmodule LivestokOs.Repo.Migrations.CreateCarbonSequestrationRecords do
 
     create index(:carbon_sequestration_records, [:paddock_id])
     create index(:carbon_sequestration_records, [:farm_id])
+
     create index(:carbon_sequestration_records, [:farm_id, :period_start, :period_end],
-      name: :carbon_seq_farm_period_idx
-    )
+             name: :carbon_seq_farm_period_idx
+           )
   end
 end

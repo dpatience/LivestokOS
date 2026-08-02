@@ -26,7 +26,12 @@ defmodule LivestokOs.Satellite.NdviReadingsTest do
       Infrastructure.create_geofence(%{
         name: "Paddock #{System.unique_integer([:positive])}",
         enforcement_scope: "keep_in",
-        geometry: %{"type" => "circle", "center_lat" => 0.0, "center_lng" => 0.0, "radius_m" => 100.0},
+        geometry: %{
+          "type" => "circle",
+          "center_lat" => 0.0,
+          "center_lng" => 0.0,
+          "radius_m" => 100.0
+        },
         is_active: true,
         farm_id: farm.id
       })
@@ -54,7 +59,10 @@ defmodule LivestokOs.Satellite.NdviReadingsTest do
       assert {:ok, ^reading} = NdviReadings.latest_ndvi_for_paddock(paddock.id)
     end
 
-    test "returns {:error, :stale} when the reading is marked stale", %{farm: farm, paddock: paddock} do
+    test "returns {:error, :stale} when the reading is marked stale", %{
+      farm: farm,
+      paddock: paddock
+    } do
       {:ok, _reading} =
         %NdviReading{}
         |> NdviReading.changeset(%{

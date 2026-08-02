@@ -33,7 +33,12 @@ defmodule LivestokOsIngest.MixProject do
       {:livestok_os_twin, in_umbrella: true},
       {:ecto_sql, "~> 3.13"},
       {:broadway, "~> 1.3"},
-      {:oban, "~> 2.23"}
+      {:oban, "~> 2.23"},
+      # ChirpStack integration: MQTT uplinks + REST downlinks
+      {:tortoise311, "~> 0.12"},
+      {:req, "~> 0.5"},
+      # Constant-time token comparison for gateway auth
+      {:plug_crypto, "~> 2.0"}
     ]
   end
 end

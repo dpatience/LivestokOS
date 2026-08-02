@@ -13,7 +13,8 @@ defmodule LivestokOsWeb.DigitalPassportController do
   high-throughput deployments consider moving to an async job.
   """
   def show(conn, %{"farm_id" => farm_id, "cow_id" => cow_id}) do
-    with {:ok, passport} <- DigitalPassport.generate(String.to_integer(farm_id), String.to_integer(cow_id)) do
+    with {:ok, passport} <-
+           DigitalPassport.generate(String.to_integer(farm_id), String.to_integer(cow_id)) do
       json(conn, %{data: passport})
     end
   end

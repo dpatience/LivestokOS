@@ -5,8 +5,9 @@ defmodule LivestokOs.MethaneMitigation do
   ## IPCC Tier 2-style methane estimation (Stage 4B)
   Methane Output (kg CH4/day) = activity_level × feed_type_factor × digestion_coefficient
 
-  All emission factors below are PLACEHOLDERS.
-  # TODO: replace with verified IPCC Tier 2 emission factors — current values are placeholders
+  Emission factors and GWP are sourced from
+  `LivestokOs.Carbon.EmissionFactors` (IPCC 2019 refinement / AR6, all
+  config-overridable per farm/region).
 
   ## Feature gate
   All entry points check `feature_enabled?(:rfid_inhibitor_dosing, farm)` or
@@ -19,35 +20,12 @@ defmodule LivestokOs.MethaneMitigation do
 
   import Ecto.Query, warn: false
   alias LivestokOs.Repo
-  alias LivestokOs.Carbon.MethaneAvoidanceCredit
+  alias LivestokOs.Carbon.{EmissionFactors, MethaneAvoidanceCredit}
   alias LivestokOs.ZeroGrazing.FeedEvent
   alias LivestokOs.Operations
   alias LivestokOs.Inventory
 
   require Logger
-
-  # ---------------------------------------------------------------------------
-  # IPCC Tier 2 emission factors (PLACEHOLDER — replace with verified values)
-  # ---------------------------------------------------------------------------
-
-  # TODO: replace with verified IPCC Tier 2 emission factor — current value is a placeholder
-  @default_activity_level 1.0
-
-  # TODO: replace with verified IPCC Tier 2 emission factor — current value is a placeholder
-  @feed_type_factors %{
-    "maize_silage" => 0.055,
-    "hay" => 0.065,
-    "grass_silage" => 0.058,
-    "tmr" => 0.060,
-    "concentrate" => 0.040
-  }
-
-  # TODO: replace with verified IPCC Tier 2 emission factor — current value is a placeholder
-  @default_feed_type_factor 0.060
-
-  # Global Warming Potential for CH4 (AR5 20-year GWP).
-  # TODO: replace with verified IPCC Tier 2 emission factor — current value is a placeholder
-  @gwp_ch4 84
 
   # ---------------------------------------------------------------------------
   # Methane estimation
@@ -68,10 +46,10 @@ defmodule LivestokOs.MethaneMitigation do
         {:error, :no_feed_data}
 
       feed_event ->
-        feed_factor = Map.get(@feed_type_factors, feed_event.feed_type, @default_feed_type_factor)
-        digestion_coeff = digestion_coefficient(feed_event.dry_matter_pct)
+        feed_factor = EmissionFactors.feed_factor(feed_event.feed_type)
+        digestion_coeff = EmissionFactors.digestion_coefficient(feed_event.dry_matter_pct)
 
-        kg_ch4 = @default_activity_level * feed_factor * digestion_coeff
+        kg_ch4 = EmissionFactors.activity_level() * feed_factor * digestion_coeff
         {:ok, Float.round(kg_ch4, 6)}
     end
   end
@@ -136,7 +114,8 @@ defmodule LivestokOs.MethaneMitigation do
     else
       adapter = feed_robot_adapter()
 
-      with :ok <- adapter.trigger_dose(cow_id, %{inhibitor_type: inhibitor_type, dose_mg: dose_mg}) do
+      with :ok <-
+             adapter.trigger_dose(cow_id, %{inhibitor_type: inhibitor_type, dose_mg: dose_mg}) do
         LivestokOs.ZeroGrazing.create_inhibitor_dose(%{
           cow_id: cow_id,
           inhibitor_type: inhibitor_type,
@@ -161,9 +140,15 @@ defmodule LivestokOs.MethaneMitigation do
 
   # TODO: source empirically derived yield factor for herd's TMR composition
   """
-  def record_methane_avoidance(farm_id, slurry_volume_m3, methane_yield_factor, period_start, period_end) do
+  def record_methane_avoidance(
+        farm_id,
+        slurry_volume_m3,
+        methane_yield_factor,
+        period_start,
+        period_end
+      ) do
     methane_avoided_kg = slurry_volume_m3 * methane_yield_factor
-    credit_tco2e = methane_avoided_kg * @gwp_ch4 / 1000.0
+    credit_tco2e = methane_avoided_kg * EmissionFactors.gwp_ch4() / 1000.0
 
     %MethaneAvoidanceCredit{}
     |> MethaneAvoidanceCredit.changeset(%{
@@ -221,13 +206,6 @@ defmodule LivestokOs.MethaneMitigation do
     )
     |> Repo.one()
   end
-
-  # Digestion coefficient approximated from dry_matter_pct.
-  # Higher dry matter → lower digestibility → higher methane per unit.
-  # TODO: replace with verified IPCC Tier 2 emission factor — current value is a placeholder
-  defp digestion_coefficient(nil), do: 0.65
-  defp digestion_coefficient(dm_pct) when dm_pct > 0, do: Float.round(1.0 - dm_pct / 100.0 * 0.5, 3)
-  defp digestion_coefficient(_), do: 0.65
 
   defp recent_high_emitter_alert?(farm_id, cow_id) do
     cutoff = DateTime.utc_now() |> DateTime.add(-24 * 3600, :second)

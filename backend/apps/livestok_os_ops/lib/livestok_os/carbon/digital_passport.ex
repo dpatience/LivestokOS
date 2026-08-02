@@ -150,7 +150,11 @@ defmodule LivestokOs.DigitalPassport do
       |> Repo.one()
 
     if entry do
-      %{entry_id: entry.id, chain_hash: entry.chain_hash, inserted_at: DateTime.to_iso8601(entry.inserted_at)}
+      %{
+        entry_id: entry.id,
+        chain_hash: entry.chain_hash,
+        inserted_at: DateTime.to_iso8601(entry.inserted_at)
+      }
     else
       nil
     end
@@ -174,7 +178,10 @@ defmodule LivestokOs.DigitalPassport do
       Map.put(passport, :signature, signature)
     rescue
       e ->
-        Logger.warning("[DigitalPassport] Signing failed: #{inspect(e)}. Returning unsigned passport.")
+        Logger.warning(
+          "[DigitalPassport] Signing failed: #{inspect(e)}. Returning unsigned passport."
+        )
+
         Map.put(passport, :signature, nil)
     end
   end

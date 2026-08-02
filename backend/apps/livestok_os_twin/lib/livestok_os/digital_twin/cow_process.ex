@@ -289,7 +289,10 @@ defmodule LivestokOs.DigitalTwin.CowProcess do
         {0, state}
       end
 
-    %{state | consecutive_anomaly_count: Map.put(state.consecutive_anomaly_count, alert_type, new_count)}
+    %{
+      state
+      | consecutive_anomaly_count: Map.put(state.consecutive_anomaly_count, alert_type, new_count)
+    }
   end
 
   defp in_cooldown?(state, alert_type, now) do

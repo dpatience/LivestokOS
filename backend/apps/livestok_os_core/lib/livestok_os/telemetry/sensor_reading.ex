@@ -44,9 +44,15 @@ defmodule LivestokOs.Telemetry.SensorReading do
       :device_id,
       :farm_id
     ])
-    |> validate_required([:timestamp, :latitude, :longitude, :activity, :source])
+    # Latitude/longitude are optional: position-less chips (rumen boluses,
+    # temperature ear tags) produce valid readings without GPS.
+    |> validate_required([:timestamp, :activity, :source])
     |> assoc_constraint(:cow)
     |> assoc_constraint(:device)
     |> assoc_constraint(:farm)
+    |> unique_constraint([:device_id, :timestamp],
+      name: :sensor_readings_device_timestamp_index,
+      message: "duplicate reading for device at this timestamp"
+    )
   end
 end

@@ -2,8 +2,14 @@ defmodule LivestokOsWeb.ReproductionController do
   use LivestokOsWeb, :controller
 
   alias LivestokOs.Reproduction
-  alias LivestokOs.Reproduction.{BreedingRecord, CalvingEvent, DryOffSchedule, Gestation,
-                                   LactationRecord}
+
+  alias LivestokOs.Reproduction.{
+    BreedingRecord,
+    CalvingEvent,
+    DryOffSchedule,
+    Gestation,
+    LactationRecord
+  }
 
   action_fallback LivestokOsWeb.FallbackController
 
@@ -83,7 +89,9 @@ defmodule LivestokOsWeb.ReproductionController do
     from_date = parse_date(params["from"], Date.add(today, -30))
     to_date = parse_date(params["to"], today)
 
-    summary = Reproduction.lactation_summary(String.to_integer(cow_id), farm_id, from_date, to_date)
+    summary =
+      Reproduction.lactation_summary(String.to_integer(cow_id), farm_id, from_date, to_date)
+
     json(conn, %{data: summary})
   end
 

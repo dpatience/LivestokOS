@@ -22,8 +22,14 @@ defmodule LivestokOs.Reproduction do
   alias LivestokOs.Inventory.Cow
   alias LivestokOs.Operations.Alert
   alias LivestokOs.Telemetry.CowStateLog
-  alias LivestokOs.Reproduction.{BreedingRecord, CalvingEvent, DryOffSchedule, Gestation,
-                                   LactationRecord}
+
+  alias LivestokOs.Reproduction.{
+    BreedingRecord,
+    CalvingEvent,
+    DryOffSchedule,
+    Gestation,
+    LactationRecord
+  }
 
   require Logger
 
@@ -128,7 +134,7 @@ defmodule LivestokOs.Reproduction do
       activity_score = grazing_count / total
       low_rumination_score = 1.0 - ruminating_count / total
 
-      score = Float.round((activity_score * 0.6 + low_rumination_score * 0.4), 4)
+      score = Float.round(activity_score * 0.6 + low_rumination_score * 0.4, 4)
 
       if score >= threshold do
         {:likely_heat, score}
@@ -341,10 +347,12 @@ defmodule LivestokOs.Reproduction do
       %Gestation{} = g ->
         calving_date = DateTime.to_date(event.occurred_at)
 
-        case Repo.update(Gestation.changeset(g, %{
-               actual_calving_date: calving_date,
-               status: :calved
-             })) do
+        case Repo.update(
+               Gestation.changeset(g, %{
+                 actual_calving_date: calving_date,
+                 status: :calved
+               })
+             ) do
           {:ok, _} -> :ok
           {:error, cs} -> {:error, cs}
         end

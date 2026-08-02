@@ -83,6 +83,26 @@ defmodule LivestokOs.AI.ResearchCorpus do
   end
 
   @doc """
+  True when an article with this URL (or exact title) is already in the
+  corpus — used to skip re-summarising on repeated ingestion runs.
+  """
+  def article_exists?(url, title) do
+    query =
+      cond do
+        is_binary(url) and url != "" ->
+          from(a in ResearchArticle, where: a.url == ^url)
+
+        is_binary(title) and title != "" ->
+          from(a in ResearchArticle, where: a.title == ^title)
+
+        true ->
+          nil
+      end
+
+    if query, do: Repo.exists?(query), else: false
+  end
+
+  @doc """
   Lists ingested research articles with citation metadata (newest first).
   """
   def list_articles(opts \\ []) do
@@ -111,7 +131,10 @@ defmodule LivestokOs.AI.ResearchCorpus do
   end
 
   defp keyword_terms(query) do
-    stop = MapSet.new(~w(the a an is are was were what how when why this that for and or but with from about))
+    stop =
+      MapSet.new(
+        ~w(the a an is are was were what how when why this that for and or but with from about)
+      )
 
     query
     |> String.downcase()

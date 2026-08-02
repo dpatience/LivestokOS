@@ -31,7 +31,11 @@ defmodule LivestokOs.CarbonLedger do
 
   Returns `{:ok, %CarbonLedgerEntry{}}`.
   """
-  def append(farm_id, %{record_type: record_type, record_id: record_id, content_hash: content_hash}) do
+  def append(farm_id, %{
+        record_type: record_type,
+        record_id: record_id,
+        content_hash: content_hash
+      }) do
     previous_hash = last_chain_hash(farm_id)
     chain_hash = compute_chain_hash(content_hash, previous_hash)
 

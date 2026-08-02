@@ -151,8 +151,16 @@ defmodule LivestokOs.Inventory do
   """
   def list_cows(opts \\ %{}) do
     Cow
+    |> maybe_filter_cow_farm(opts)
     |> paginate(opts)
     |> Repo.all()
+  end
+
+  defp maybe_filter_cow_farm(query, opts) do
+    case opts["farm_id"] || opts[:farm_id] do
+      nil -> query
+      farm_id -> from(c in query, where: c.farm_id == ^farm_id)
+    end
   end
 
   @doc """

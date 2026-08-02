@@ -22,8 +22,11 @@ defmodule LivestokOsWeb.AlertControllerTest do
     end
 
     test "returns unresolved alerts only", %{conn: conn} do
-      _resolved = alert_fixture(%{is_resolved: true})
-      unresolved = alert_fixture(%{is_resolved: false, type: "fence_break"})
+      # Alerts must belong to the authenticated user's farm — the controller
+      # scopes the listing by farm via the FarmScope plug.
+      farm_id = LivestokOs.Accounts.get_user_by_email("test@livestok.os").farm_id
+      _resolved = alert_fixture(%{is_resolved: true, farm_id: farm_id})
+      unresolved = alert_fixture(%{is_resolved: false, type: "fence_break", farm_id: farm_id})
 
       conn = get(conn, ~p"/api/alerts")
       data = json_response(conn, 200)["data"]

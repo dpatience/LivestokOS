@@ -1,0 +1,15 @@
+_build/
+deps/
+.git/
+.gitignore
+*.dump
+erl_crash.dump
+.env
+.env.*
+docker-compose.yml
+Dockerfile
+db.Dockerfile
+README.md
+ENGINEERING_PLAN.md
+deploy/
+apps/*/test/

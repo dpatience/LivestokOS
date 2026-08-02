@@ -4,13 +4,22 @@ defmodule LivestokOsWeb.ChaosTest do
   worker process does not take down unrelated web endpoints.
 
   Each test:
-  1. Asserts `GET /api/health` returns HTTP 200 (pre-condition).
+  1. Waits for `GET /api/health` to report "ok" (pre-condition — tolerates
+     restarts still in flight from a previous chaos test).
   2. Kills the target process.
   3. Within 500ms, asserts that `GET /api/farms` and `GET /api/cows` still
      return 200 (fault isolation).
   4. Waits up to `@restart_timeout_ms` for the crashed process to be
      restarted by its supervisor (OTP restart guarantee).
   5. Asserts the health endpoint reports the subsystem as "ok" again.
+
+  Note on application top-level supervisors: in the test environment Mix
+  starts applications as `:temporary`, so killing an application's *root*
+  supervisor stops that application permanently (in a production release the
+  application is `:permanent` and the node heals or restarts). Tests that
+  target a root supervisor therefore restart the application explicitly after
+  asserting fault isolation, instead of waiting on an OTP restart that cannot
+  happen under `:temporary`.
 
   These tests run with `async: false` because they manipulate global
   supervisor trees.
@@ -19,6 +28,7 @@ defmodule LivestokOsWeb.ChaosTest do
   use LivestokOsWeb.ConnCase, async: false
 
   @restart_timeout_ms 5_000
+  @health_timeout_ms 5_000
 
   setup do
     conn = build_conn() |> put_req_header("accept", "application/json") |> authenticate()
@@ -51,11 +61,45 @@ defmodule LivestokOsWeb.ChaosTest do
     end
   end
 
+  # Polls /api/health until it reports "ok", returning the decoded body.
+  # A previous chaos test may have left a subsystem mid-restart; a one-shot
+  # assertion here would be racy.
+  defp await_health_ok!(timeout_ms \\ @health_timeout_ms) do
+    deadline = System.monotonic_time(:millisecond) + timeout_ms
+    do_await_health_ok(deadline)
+  end
+
+  defp do_await_health_ok(deadline) do
+    conn =
+      build_conn()
+      |> put_req_header("accept", "application/json")
+      |> get(~p"/api/health")
+
+    body = Jason.decode!(conn.resp_body)
+
+    cond do
+      body["status"] == "ok" ->
+        body
+
+      System.monotonic_time(:millisecond) < deadline ->
+        Process.sleep(100)
+        do_await_health_ok(deadline)
+
+      true ->
+        flunk("health endpoint never reported ok: #{inspect(body)}")
+    end
+  end
+
   defp assert_web_endpoints_healthy(conn) do
     farms_conn = get(conn, ~p"/api/farms")
     assert json_response(farms_conn, 200)
 
-    cows_conn = get(build_conn() |> put_req_header("accept", "application/json") |> authenticate(), ~p"/api/cows")
+    cows_conn =
+      get(
+        build_conn() |> put_req_header("accept", "application/json") |> authenticate(),
+        ~p"/api/cows"
+      )
+
     assert json_response(cows_conn, 200)
   end
 
@@ -64,9 +108,7 @@ defmodule LivestokOsWeb.ChaosTest do
   # ---------------------------------------------------------------------------
 
   test "AI TaskSupervisor crash: web endpoints remain healthy", %{conn: conn} do
-    # Pre-condition: health shows all ok
-    health_conn = get(conn, ~p"/api/health")
-    assert json_response(health_conn, 200)["status"] == "ok"
+    await_health_ok!()
 
     target = LivestokOs.AI.TaskSupervisor
     old_pid = Process.whereis(target)
@@ -84,18 +126,16 @@ defmodule LivestokOsWeb.ChaosTest do
     assert {:ok, _new_pid} = wait_for_restart(target, old_pid, @restart_timeout_ms)
 
     # Health endpoint reflects recovery
-    health_after = get(build_conn() |> put_req_header("accept", "application/json") |> authenticate(), ~p"/api/health")
-    resp = json_response(health_after, 200)
+    resp = await_health_ok!()
     assert resp["subsystems"]["ai"] == "ok"
   end
 
   # ---------------------------------------------------------------------------
-  # B3-2: Crash LivestokOsSatellite.Supervisor
+  # B3-2: Crash LivestokOsSatellite.Supervisor (application root supervisor)
   # ---------------------------------------------------------------------------
 
   test "Satellite supervisor crash: web endpoints remain healthy", %{conn: conn} do
-    health_conn = get(conn, ~p"/api/health")
-    assert json_response(health_conn, 200)["status"] == "ok"
+    await_health_ok!()
 
     target = LivestokOsSatellite.Supervisor
     old_pid = Process.whereis(target)
@@ -108,11 +148,12 @@ defmodule LivestokOsWeb.ChaosTest do
     Process.sleep(50)
     assert_web_endpoints_healthy(conn)
 
-    # The OTP application supervisor restarts it
+    # Killing the application root supervisor stops the :temporary test app —
+    # bring it back up the way a release supervisor would.
+    {:ok, _} = Application.ensure_all_started(:livestok_os_satellite)
     assert {:ok, _new_pid} = wait_for_restart(target, old_pid, @restart_timeout_ms)
 
-    health_after = get(build_conn() |> put_req_header("accept", "application/json") |> authenticate(), ~p"/api/health")
-    resp = json_response(health_after, 200)
+    resp = await_health_ok!()
     assert resp["subsystems"]["satellite"] == "ok"
   end
 
@@ -121,27 +162,26 @@ defmodule LivestokOsWeb.ChaosTest do
   # ---------------------------------------------------------------------------
 
   test "Ingest pipeline crash: web endpoints remain healthy", %{conn: conn} do
-    health_conn = get(conn, ~p"/api/health")
-    assert json_response(health_conn, 200)["status"] == "ok"
+    await_health_ok!()
 
-    # Broadway registers itself under its module name by default
-    target_supervisor = LivestokOsIngest.Supervisor
+    # Broadway registers itself under its module name by default. The pipeline
+    # is a child of LivestokOsIngest.Supervisor (one_for_one), so killing it
+    # exercises a real OTP restart.
+    target = LivestokOs.Ingest.Pipeline
 
-    old_sup_pid = Process.whereis(target_supervisor)
-    assert is_pid(old_sup_pid), "LivestokOsIngest.Supervisor must be running"
+    old_pid = Process.whereis(target)
+    assert is_pid(old_pid), "LivestokOs.Ingest.Pipeline must be running"
 
-    # Kill the ingest supervisor directly to simulate a hard crash
-    ref = Process.monitor(old_sup_pid)
-    Process.exit(old_sup_pid, :kill)
-    assert_receive {:DOWN, ^ref, :process, ^old_sup_pid, :killed}, 2_000
+    ref = Process.monitor(old_pid)
+    Process.exit(old_pid, :kill)
+    assert_receive {:DOWN, ^ref, :process, ^old_pid, :killed}, 2_000
 
     Process.sleep(50)
     assert_web_endpoints_healthy(conn)
 
-    assert {:ok, _new_pid} = wait_for_restart(target_supervisor, old_sup_pid, @restart_timeout_ms)
+    assert {:ok, _new_pid} = wait_for_restart(target, old_pid, @restart_timeout_ms)
 
-    health_after = get(build_conn() |> put_req_header("accept", "application/json") |> authenticate(), ~p"/api/health")
-    resp = json_response(health_after, 200)
+    resp = await_health_ok!()
     assert resp["subsystems"]["ingest"] == "ok"
   end
 
@@ -150,8 +190,7 @@ defmodule LivestokOsWeb.ChaosTest do
   # ---------------------------------------------------------------------------
 
   test "GrazingCoachServer crash: web endpoints remain healthy", %{conn: conn} do
-    health_conn = get(conn, ~p"/api/health")
-    assert json_response(health_conn, 200)["status"] == "ok"
+    await_health_ok!()
 
     target = LivestokOs.Operations.GrazingCoachServer
     old_pid = Process.whereis(target)
@@ -166,8 +205,7 @@ defmodule LivestokOsWeb.ChaosTest do
 
     assert {:ok, _new_pid} = wait_for_restart(target, old_pid, @restart_timeout_ms)
 
-    health_after = get(build_conn() |> put_req_header("accept", "application/json") |> authenticate(), ~p"/api/health")
-    resp = json_response(health_after, 200)
+    resp = await_health_ok!()
     assert resp["subsystems"]["ops"] == "ok"
   end
 end

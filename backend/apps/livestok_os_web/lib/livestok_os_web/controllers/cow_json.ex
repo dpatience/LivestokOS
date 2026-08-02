@@ -19,10 +19,18 @@ defmodule LivestokOsWeb.CowJSON do
     %{
       id: cow.id,
       name: cow.name,
+      tag_id: cow.tag_id,
       age: calculate_age(cow.birth_date),
+      birth_date: cow.birth_date,
       breed: cow.breed,
+      sex: cow.sex,
+      status: cow.status,
+      health_score: cow.health_score,
+      current_state: cow.current_state,
+      farm_id: cow.farm_id,
       # placeholder, assuming average weight
       weight: 500,
+      # legacy key kept for existing consumers
       healthStatus: cow.status
     }
   end

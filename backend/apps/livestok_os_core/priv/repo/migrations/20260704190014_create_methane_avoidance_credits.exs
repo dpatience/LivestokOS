@@ -16,8 +16,9 @@ defmodule LivestokOs.Repo.Migrations.CreateMethaneAvoidanceCredits do
     end
 
     create index(:methane_avoidance_credits, [:farm_id])
+
     create index(:methane_avoidance_credits, [:farm_id, :period_start, :period_end],
-      name: :methane_avoidance_farm_period_idx
-    )
+             name: :methane_avoidance_farm_period_idx
+           )
   end
 end

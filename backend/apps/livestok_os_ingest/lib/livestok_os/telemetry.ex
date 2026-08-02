@@ -7,6 +7,7 @@ defmodule LivestokOs.Telemetry do
   import LivestokOs.Pagination
 
   alias LivestokOs.{Inventory, Operations, Repo}
+  alias LivestokOs.DigitalTwin.CowProcess
   alias LivestokOs.Infrastructure.GeofenceEnforcer
   alias LivestokOs.Operations.Alert
   alias LivestokOs.Telemetry.{Device, SensorReading}
@@ -15,8 +16,16 @@ defmodule LivestokOs.Telemetry do
 
   def list_devices(opts \\ %{}) do
     from(d in Device, preload: [:cow, :farm])
+    |> maybe_filter_device_farm(opts)
     |> paginate(opts)
     |> Repo.all()
+  end
+
+  defp maybe_filter_device_farm(query, opts) do
+    case opts["farm_id"] || opts[:farm_id] do
+      nil -> query
+      farm_id -> from(d in query, where: d.farm_id == ^farm_id)
+    end
   end
 
   def get_device!(id) do
@@ -258,17 +267,41 @@ defmodule LivestokOs.Telemetry do
   end
 
   defp maybe_post_process({:ok, reading}, _payload) do
-    {:ok, post_ingest_hooks(reading)}
+    {:ok, run_post_ingest_hooks(reading)}
   end
 
   defp maybe_post_process(other, _payload), do: other
 
-  defp post_ingest_hooks(reading) do
+  @doc """
+  Canonical post-persist processing for a sensor reading.
+
+  Shared by **both** ingest entry points — the JWT HTTP telemetry API and the
+  Broadway LoRaWAN pipeline — so geofence enforcement, zone tracking, daily
+  analysis, and the digital-twin push behave identically regardless of how a
+  reading arrived.
+  """
+  def run_post_ingest_hooks(%SensorReading{} = reading) do
     reading
     |> Repo.preload([:cow, :device])
     |> maybe_track_zone()
     |> GeofenceEnforcer.check()
     |> maybe_run_analysis()
+    |> push_twin_telemetry()
+  end
+
+  defp push_twin_telemetry(%SensorReading{cow_id: nil} = reading), do: reading
+
+  defp push_twin_telemetry(%SensorReading{} = reading) do
+    CowProcess.push_telemetry(reading.cow_id, %{
+      behavior_label: reading.behavior_label || reading.activity,
+      latitude: reading.latitude,
+      longitude: reading.longitude,
+      speed_mps: reading.speed_mps,
+      battery_level: reading.battery_level,
+      timestamp: reading.timestamp
+    })
+
+    reading
   end
 
   defp maybe_track_zone(%SensorReading{cow_id: nil} = reading), do: reading

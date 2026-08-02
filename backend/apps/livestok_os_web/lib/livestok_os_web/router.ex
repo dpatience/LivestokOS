@@ -68,6 +68,18 @@ defmodule LivestokOsWeb.Router do
     post "/cows/:id/analyze", CowController, :analyze
     resources "/devices", DeviceController, except: [:new, :edit]
 
+    # Device lifecycle (chip integration): bind/unbind to animals,
+    # retire (soft-delete), audit history
+    post "/devices/:id/bind", DeviceController, :bind
+    post "/devices/:id/unbind", DeviceController, :unbind
+    post "/devices/:id/retire", DeviceController, :retire
+    post "/devices/:id/reactivate", DeviceController, :reactivate
+    get "/devices/:id/events", DeviceController, :events
+
+    # Chip scans (RFID/NFC/QR readers — parlor race, gates, PWA tap)
+    post "/scans", ScanController, :create
+    get "/scans", ScanController, :index
+
     # Telemetry
     resources "/sensor_readings", SensorReadingController, except: [:new, :edit]
     post "/telemetry/ingest", TelemetryController, :ingest
@@ -91,6 +103,14 @@ defmodule LivestokOsWeb.Router do
     post "/dry_off_schedules", ReproductionController, :create_dry_off
     get "/calving_events", ReproductionController, :index_calving
     post "/calving_events", ReproductionController, :create_calving
+
+    # Livestock AI worker (agentic — reads AND acts through audited tools)
+    post "/agent/messages", AgentController, :send_message
+    get "/agent/actions", AgentController, :actions
+    get "/agent/facts", AgentController, :list_facts
+    post "/agent/facts", AgentController, :create_fact
+    delete "/agent/facts/:id", AgentController, :delete_fact
+    get "/agent/tools", AgentController, :tools
 
     # Stage 6: AI vet consult (multi-turn, non-streaming JSON)
     post "/consult/sessions", ConsultController, :create_session
@@ -139,6 +159,13 @@ defmodule LivestokOsWeb.Router do
     # Admin-only endpoints
     get "/admin/farms", AdminController, :list_farms
     get "/admin/devices", AdminController, :list_devices
+    get "/admin/users", AdminController, :list_users
+    get "/admin/agent_actions", AdminController, :list_agent_actions
+
+    # LoRaWAN gateway provisioning + token rotation (token shown once)
+    get "/admin/gateways", AdminController, :list_gateways
+    post "/admin/gateways", AdminController, :provision_gateway
+    post "/admin/gateways/:id/rotate_token", AdminController, :rotate_gateway_token
     get "/admin/farms/:farm_id/ledger", AdminController, :ledger
     delete "/admin/cows/:cow_id/history", AdminController, :reset_cow_history
     delete "/admin/farms/:farm_id/telemetry", AdminController, :reset_farm_telemetry

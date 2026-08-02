@@ -15,8 +15,9 @@ defmodule LivestokOs.Repo.Migrations.CreateCarbonLedgerEntries do
     end
 
     create index(:carbon_ledger_entries, [:farm_id])
+
     create index(:carbon_ledger_entries, [:farm_id, :inserted_at],
-      name: :carbon_ledger_farm_seq_idx
-    )
+             name: :carbon_ledger_farm_seq_idx
+           )
   end
 end

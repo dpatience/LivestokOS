@@ -30,7 +30,9 @@ defmodule LivestokOsWeb.PaddockController do
         conn |> put_status(:not_found) |> json(%{error: "Paddock not found"})
 
       {:error, :same_paddock} ->
-        conn |> put_status(:unprocessable_entity) |> json(%{error: "Source and target paddock must differ"})
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "Source and target paddock must differ"})
 
       {:error, :no_cows_in_paddock} ->
         conn

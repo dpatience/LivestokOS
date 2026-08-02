@@ -9,6 +9,10 @@ defmodule LivestokOsWeb.DeviceJSON do
     %{data: data(device)}
   end
 
+  def events(%{events: events}) do
+    %{data: Enum.map(events, &event_data/1)}
+  end
+
   defp data(%Device{} = device) do
     %{
       id: device.id,
@@ -18,8 +22,22 @@ defmodule LivestokOsWeb.DeviceJSON do
       status: device.status,
       last_seen_at: device.last_seen_at,
       metadata: device.metadata || %{},
+      codec: device.codec,
+      iso_tag: device.iso_tag,
+      retired_at: device.retired_at,
+      retirement_reason: device.retirement_reason,
       cow: cow_summary(device.cow),
       farm_id: device.farm_id
+    }
+  end
+
+  defp event_data(event) do
+    %{
+      id: event.id,
+      event: event.event,
+      reason: event.reason,
+      metadata: event.metadata || %{},
+      occurred_at: event.occurred_at
     }
   end
 

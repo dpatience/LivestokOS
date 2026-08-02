@@ -14,6 +14,7 @@ defmodule LivestokOs.Repo.Migrations.CreateNdviReadings do
 
     create index(:ndvi_readings, [:paddock_id])
     create index(:ndvi_readings, [:farm_id])
+
     create index(:ndvi_readings, [:paddock_id, :captured_at],
              name: :ndvi_readings_paddock_captured_idx
            )

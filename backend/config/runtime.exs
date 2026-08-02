@@ -81,6 +81,54 @@ config :livestok_os_core, :qr_secret, qr_secret
 # Satellite API key (nil in dev defaults to simulation mode)
 config :livestok_os_ai, :satellite_api_key, System.get_env("SATELLITE_API_KEY")
 
+# Sentinel Hub (Copernicus Data Space) for real paddock NDVI. When the OAuth
+# client credentials are present, NdviJob switches from the mock provider to
+# the Statistical API.
+if System.get_env("SENTINEL_HUB_CLIENT_ID") not in [nil, ""] do
+  config :livestok_os_satellite, :ndvi_provider, LivestokOs.Satellite.SentinelHubProvider
+
+  config :livestok_os_satellite, :sentinel_hub,
+    client_id: System.get_env("SENTINEL_HUB_CLIENT_ID"),
+    client_secret: System.get_env("SENTINEL_HUB_CLIENT_SECRET")
+end
+
+# Open-Meteo weather (free, keyless). Real by default in prod; opt in
+# elsewhere with WEATHER_PROVIDER=open_meteo.
+weather_provider =
+  case System.get_env(
+         "WEATHER_PROVIDER",
+         if(config_env() == :prod, do: "open_meteo", else: "mock")
+       ) do
+    "open_meteo" -> LivestokOs.Satellite.OpenMeteoProvider
+    _ -> LivestokOs.Satellite.MockProvider
+  end
+
+config :livestok_os_satellite, :weather_provider, weather_provider
+
+# Feed-robot controller (zero_grazing / mixed farms). When FEED_ROBOT_API_URL
+# is set, precision inhibitor dosing goes over HTTP; otherwise the stub logs
+# and no-ops.
+if System.get_env("FEED_ROBOT_API_URL") not in [nil, ""] do
+  config :livestok_os_ops, :feed_robot_adapter, LivestokOs.FeedRobot.HTTPAdapter
+
+  config :livestok_os_ops, :feed_robot,
+    base_url: System.get_env("FEED_ROBOT_API_URL"),
+    api_key: System.get_env("FEED_ROBOT_API_KEY")
+end
+
+# ChirpStack LoRaWAN network server (both optional):
+# - CHIRPSTACK_MQTT_HOST enables the MQTT uplink bridge
+# - CHIRPSTACK_API_URL + CHIRPSTACK_API_TOKEN enable downlink dispatch
+if config_env() != :test do
+  config :livestok_os_ingest, :chirpstack,
+    mqtt_host: System.get_env("CHIRPSTACK_MQTT_HOST"),
+    mqtt_port: String.to_integer(System.get_env("CHIRPSTACK_MQTT_PORT") || "1883"),
+    mqtt_username: System.get_env("CHIRPSTACK_MQTT_USERNAME"),
+    mqtt_password: System.get_env("CHIRPSTACK_MQTT_PASSWORD"),
+    api_url: System.get_env("CHIRPSTACK_API_URL"),
+    api_token: System.get_env("CHIRPSTACK_API_TOKEN")
+end
+
 # LLM — provider-agnostic (OpenAI-compatible or anthropic style)
 config :livestok_os_ai,
   llm_api_key:

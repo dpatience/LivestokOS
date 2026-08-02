@@ -38,6 +38,39 @@ defmodule LivestokOs.AI.LLMClient do
   end
 
   @doc """
+  Sends a chat completion request with tool definitions (function calling).
+
+  Works with both OpenAI function-calling and Anthropic tool-use wire formats,
+  normalising to one shape:
+
+      {:ok, %{content: text_or_nil, tool_calls: [%{id: id, name: name, arguments: map}]}}
+
+  ## Message format (provider-neutral)
+
+  - `%{role: "system" | "user" | "assistant", content: text}`
+  - assistant turn that called tools:
+    `%{role: "assistant", content: text_or_nil, tool_calls: [%{id:, name:, arguments: map}]}`
+  - tool result turn:
+    `%{role: "tool", tool_call_id: id, name: name, content: json_string}`
+
+  ## Tool format
+
+      %{name: "list_animals", description: "...", parameters: %{json schema}}
+  """
+  def chat_with_tools(messages, tools, opts \\ []) do
+    cond do
+      not LLMConfig.configured?() ->
+        {:error, :llm_not_configured}
+
+      LLMConfig.api_style() == "anthropic" ->
+        anthropic_chat_with_tools(messages, tools, opts)
+
+      true ->
+        openai_chat_with_tools(messages, tools, opts)
+    end
+  end
+
+  @doc """
   Generates an embedding vector for the given text.
   Returns `{:ok, [float]}` on success. Not available for Anthropic style.
   """
@@ -90,6 +123,253 @@ defmodule LivestokOs.AI.LLMClient do
     |> handle_openai_chat_response()
   end
 
+  # ── Tool calling: OpenAI ──────────────────────────────────────────────
+
+  defp openai_chat_with_tools(messages, tools, opts) do
+    model = Keyword.get(opts, :model, LLMConfig.chat_model())
+    temperature = Keyword.get(opts, :temperature, 0.2)
+    max_tokens = Keyword.get(opts, :max_tokens, 2048)
+
+    body = %{
+      model: model,
+      messages: Enum.map(messages, &to_openai_message/1),
+      temperature: temperature,
+      max_tokens: max_tokens,
+      tools:
+        Enum.map(tools, fn tool ->
+          %{
+            "type" => "function",
+            "function" => %{
+              "name" => msg_get(tool, :name),
+              "description" => msg_get(tool, :description),
+              "parameters" => msg_get(tool, :parameters)
+            }
+          }
+        end)
+    }
+
+    supervised_request(fn ->
+      Req.post(
+        "#{LLMConfig.base_url()}/chat/completions",
+        json: body,
+        headers: openai_auth_headers(),
+        receive_timeout: @timeout
+      )
+    end)
+    |> handle_openai_tools_response()
+  end
+
+  defp to_openai_message(msg) do
+    if msg_get(msg, :role) == "tool" do
+      %{
+        "role" => "tool",
+        "tool_call_id" => msg_get(msg, :tool_call_id),
+        "content" => msg_get(msg, :content) || ""
+      }
+    else
+      to_openai_chat_message(msg)
+    end
+  end
+
+  defp to_openai_chat_message(msg) do
+    base = %{"role" => msg_get(msg, :role), "content" => msg_get(msg, :content)}
+
+    case msg_get(msg, :tool_calls) do
+      calls when is_list(calls) and calls != [] ->
+        Map.put(
+          base,
+          "tool_calls",
+          Enum.map(calls, fn call ->
+            %{
+              "id" => msg_get(call, :id),
+              "type" => "function",
+              "function" => %{
+                "name" => msg_get(call, :name),
+                "arguments" => Jason.encode!(msg_get(call, :arguments) || %{})
+              }
+            }
+          end)
+        )
+
+      _ ->
+        base
+    end
+  end
+
+  defp handle_openai_tools_response({:ok, %Req.Response{status: 200, body: body}}) do
+    message =
+      body
+      |> Map.get("choices", [])
+      |> List.first(%{})
+      |> Map.get("message", %{})
+
+    tool_calls =
+      message
+      |> Map.get("tool_calls", [])
+      |> List.wrap()
+      |> Enum.map(fn call ->
+        %{
+          id: call["id"],
+          name: get_in(call, ["function", "name"]),
+          arguments: decode_arguments(get_in(call, ["function", "arguments"]))
+        }
+      end)
+
+    {:ok, %{content: message["content"], tool_calls: tool_calls}}
+  end
+
+  defp handle_openai_tools_response({:ok, %Req.Response{status: status, body: body}}) do
+    {:error, {:api_error, status, body}}
+  end
+
+  defp handle_openai_tools_response({:error, :timeout}), do: {:error, :llm_unavailable}
+  defp handle_openai_tools_response({:error, reason}), do: {:error, {:llm_unavailable, reason}}
+
+  defp decode_arguments(args) when is_map(args), do: args
+
+  defp decode_arguments(args) when is_binary(args) do
+    case Jason.decode(args) do
+      {:ok, map} when is_map(map) -> map
+      _ -> %{}
+    end
+  end
+
+  defp decode_arguments(_), do: %{}
+
+  # ── Tool calling: Anthropic ───────────────────────────────────────────
+
+  defp anthropic_chat_with_tools(messages, tools, opts) do
+    model = Keyword.get(opts, :model, LLMConfig.chat_model())
+    max_tokens = Keyword.get(opts, :max_tokens, 2048)
+    temperature = Keyword.get(opts, :temperature, 0.2)
+
+    {system, chat_messages} = split_anthropic_tool_messages(messages)
+
+    body =
+      %{
+        model: model,
+        max_tokens: max_tokens,
+        temperature: temperature,
+        messages: chat_messages,
+        tools:
+          Enum.map(tools, fn tool ->
+            %{
+              "name" => msg_get(tool, :name),
+              "description" => msg_get(tool, :description),
+              "input_schema" => msg_get(tool, :parameters)
+            }
+          end)
+      }
+      |> maybe_put_system(system)
+
+    supervised_request(fn ->
+      Req.post(
+        "#{LLMConfig.base_url()}/messages",
+        json: body,
+        headers: anthropic_auth_headers(),
+        receive_timeout: @timeout
+      )
+    end)
+    |> handle_anthropic_tools_response()
+  end
+
+  # Anthropic has no "tool" role: tool results become user messages with
+  # tool_result blocks, and assistant tool calls become tool_use blocks.
+  defp split_anthropic_tool_messages(messages) do
+    {system_parts, chat} =
+      Enum.split_with(messages, fn m -> msg_get(m, :role) == "system" end)
+
+    system =
+      system_parts
+      |> Enum.map(&msg_get(&1, :content))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join("\n\n")
+
+    chat_messages =
+      chat
+      |> Enum.chunk_by(fn m -> msg_get(m, :role) == "tool" end)
+      |> Enum.flat_map(fn chunk ->
+        if msg_get(hd(chunk), :role) == "tool" do
+          [
+            %{
+              "role" => "user",
+              "content" =>
+                Enum.map(chunk, fn m ->
+                  %{
+                    "type" => "tool_result",
+                    "tool_use_id" => msg_get(m, :tool_call_id),
+                    "content" => msg_get(m, :content) || ""
+                  }
+                end)
+            }
+          ]
+        else
+          Enum.map(chunk, &to_anthropic_message/1)
+        end
+      end)
+
+    {system, chat_messages}
+  end
+
+  defp to_anthropic_message(msg) do
+    role = msg_get(msg, :role)
+    content = msg_get(msg, :content)
+
+    case msg_get(msg, :tool_calls) do
+      calls when is_list(calls) and calls != [] ->
+        text_blocks =
+          if content in [nil, ""], do: [], else: [%{"type" => "text", "text" => content}]
+
+        tool_blocks =
+          Enum.map(calls, fn call ->
+            %{
+              "type" => "tool_use",
+              "id" => msg_get(call, :id),
+              "name" => msg_get(call, :name),
+              "input" => msg_get(call, :arguments) || %{}
+            }
+          end)
+
+        %{"role" => "assistant", "content" => text_blocks ++ tool_blocks}
+
+      _ ->
+        %{"role" => role, "content" => content}
+    end
+  end
+
+  defp handle_anthropic_tools_response({:ok, %Req.Response{status: 200, body: body}}) do
+    blocks = Map.get(body, "content", [])
+
+    content =
+      blocks
+      |> Enum.filter(&(&1["type"] == "text"))
+      |> Enum.map_join("\n", & &1["text"])
+      |> case do
+        "" -> nil
+        text -> text
+      end
+
+    tool_calls =
+      blocks
+      |> Enum.filter(&(&1["type"] == "tool_use"))
+      |> Enum.map(fn block ->
+        %{id: block["id"], name: block["name"], arguments: block["input"] || %{}}
+      end)
+
+    {:ok, %{content: content, tool_calls: tool_calls}}
+  end
+
+  defp handle_anthropic_tools_response({:ok, %Req.Response{status: status, body: body}}) do
+    {:error, {:api_error, status, body}}
+  end
+
+  defp handle_anthropic_tools_response({:error, :timeout}), do: {:error, :llm_unavailable}
+  defp handle_anthropic_tools_response({:error, reason}), do: {:error, {:llm_unavailable, reason}}
+
+  defp msg_get(map, key) when is_map(map) do
+    Map.get(map, key) || Map.get(map, to_string(key))
+  end
+
   defp anthropic_chat(messages, opts) do
     model = Keyword.get(opts, :model, LLMConfig.chat_model())
     max_tokens = Keyword.get(opts, :max_tokens, 2048)
@@ -119,7 +399,9 @@ defmodule LivestokOs.AI.LLMClient do
 
   defp split_anthropic_messages(messages) do
     {system_parts, chat} =
-      Enum.split_with(messages, fn m -> Map.get(m, "role") == "system" or Map.get(m, :role) == "system" end)
+      Enum.split_with(messages, fn m ->
+        Map.get(m, "role") == "system" or Map.get(m, :role) == "system"
+      end)
 
     system =
       system_parts

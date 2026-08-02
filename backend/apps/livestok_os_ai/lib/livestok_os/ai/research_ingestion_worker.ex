@@ -15,8 +15,12 @@ defmodule LivestokOs.AI.ResearchIngestionWorker do
   This means the RAG database (pgvector) and the human-readable paper trail
   grow in sync without changing any core Elixir code.
 
-  The fetcher is currently a stub.  Connect to an approved veterinary research
-  API (e.g. PubMed E-utilities) when the API contract and access are confirmed.
+  The default fetcher is `LivestokOs.AI.Research.OpenAlexFetcher` (OpenAlex —
+  free, keyless, CC0 metadata). Override with:
+
+      config :livestok_os_ai, :research_fetcher, MyFetcher
+
+  Tests point `:research_fetcher` at this module's own no-op `fetch_articles/0`.
   """
   use Oban.Worker,
     queue: :research,
@@ -28,7 +32,12 @@ defmodule LivestokOs.AI.ResearchIngestionWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    fetcher = Application.get_env(:livestok_os_ai, :research_fetcher, __MODULE__)
+    fetcher =
+      Application.get_env(
+        :livestok_os_ai,
+        :research_fetcher,
+        LivestokOs.AI.Research.OpenAlexFetcher
+      )
 
     case fetcher.fetch_articles() do
       {:ok, articles} ->
@@ -42,7 +51,11 @@ defmodule LivestokOs.AI.ResearchIngestionWorker do
 
   defp ingest_all(articles) do
     ingested =
-      Enum.flat_map(articles, fn article ->
+      articles
+      # Skip anything already in the corpus BEFORE the LLM summarise/embed
+      # steps — repeated weekly runs must not re-pay for known articles.
+      |> Enum.reject(&ResearchCorpus.article_exists?(&1.url, &1.title))
+      |> Enum.flat_map(fn article ->
         with {:ok, summary} <- summarize(article),
              {:ok, embedding} <- embed(summary) do
           attrs = %{
@@ -121,8 +134,7 @@ defmodule LivestokOs.AI.ResearchIngestionWorker do
     Logger.info("[ResearchIngestion] Digest written → #{path}")
   end
 
-  # TODO: connect to approved veterinary research API (e.g. PubMed E-utilities)
-  # — do not assume API contract or access
+  @doc "No-op fetcher used by the test environment (no network)."
   def fetch_articles do
     {:ok, []}
   end
@@ -130,7 +142,10 @@ defmodule LivestokOs.AI.ResearchIngestionWorker do
   defp summarize(%{abstract: abstract}) when is_binary(abstract) do
     llm_client().chat_completion(
       [
-        %{role: "system", content: "Summarize this veterinary research abstract in 2-3 sentences."},
+        %{
+          role: "system",
+          content: "Summarize this veterinary research abstract in 2-3 sentences."
+        },
         %{role: "user", content: abstract}
       ],
       max_tokens: 256

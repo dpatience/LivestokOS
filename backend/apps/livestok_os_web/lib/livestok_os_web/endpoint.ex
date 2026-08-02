@@ -15,6 +15,12 @@ defmodule LivestokOsWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  # JWT-authenticated websocket for the Livestock AI agent chat and the live
+  # farm event feed (alerts, digital-twin updates).
+  socket "/socket", LivestokOsWeb.UserSocket,
+    websocket: true,
+    longpoll: false
+
   # Serve at "/" the static files from "priv/static" directory.
   plug Plug.Static,
     at: "/",

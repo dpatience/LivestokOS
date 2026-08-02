@@ -40,8 +40,13 @@ defmodule LivestokOs.Reproduction.Gestation do
       :actual_calving_date,
       :status
     ])
-    |> validate_required([:cow_id, :farm_id, :breeding_record_id, :conception_date,
-                          :expected_calving_date])
+    |> validate_required([
+      :cow_id,
+      :farm_id,
+      :breeding_record_id,
+      :conception_date,
+      :expected_calving_date
+    ])
     |> validate_inclusion(:status, @statuses)
     |> assoc_constraint(:cow)
     |> assoc_constraint(:farm)

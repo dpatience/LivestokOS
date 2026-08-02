@@ -165,7 +165,9 @@ defmodule LivestokOs.AI.ConsultSession do
   end
 
   defp respond_locally_with_llm_fallback(user_message, retrieval, classified, reason) do
-    {:ok, reply} = LocalResponder.respond(user_message, retrieval, classified, llm_fallback: reason)
+    {:ok, reply} =
+      LocalResponder.respond(user_message, retrieval, classified, llm_fallback: reason)
+
     {:ok, reply}
   end
 
@@ -247,7 +249,8 @@ defmodule LivestokOs.AI.ConsultSession do
     summary_prefix ++ turns
   end
 
-  defp maybe_summarize_old_turns(%{history: history} = state) when length(history) > @max_full_turns * 2 do
+  defp maybe_summarize_old_turns(%{history: history} = state)
+       when length(history) > @max_full_turns * 2 do
     {old, recent} = Enum.split(history, length(history) - @max_full_turns)
 
     summary =

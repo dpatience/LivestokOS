@@ -16,8 +16,6 @@ defmodule LivestokOs.Repo.Migrations.CreateDeterrentCommands do
 
     create index(:deterrent_commands, [:cow_id])
     create index(:deterrent_commands, [:farm_id])
-    create index(:deterrent_commands, [:cow_id, :farm_id],
-             name: :deterrent_commands_cow_farm_idx
-           )
+    create index(:deterrent_commands, [:cow_id, :farm_id], name: :deterrent_commands_cow_farm_idx)
   end
 end

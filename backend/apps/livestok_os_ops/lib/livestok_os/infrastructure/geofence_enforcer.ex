@@ -169,18 +169,19 @@ defmodule LivestokOs.Infrastructure.GeofenceEnforcer do
   defp check_polygon_postgis(lat, lng, coords) do
     closed = close_ring(coords)
 
-    geojson = Jason.encode!(%{
-      "type" => "Polygon",
-      "coordinates" => [closed]
-    })
+    geojson =
+      Jason.encode!(%{
+        "type" => "Polygon",
+        "coordinates" => [closed]
+      })
 
     case Repo.query(
-      "SELECT ST_Contains(" <>
-        "ST_SetSRID(ST_GeomFromGeoJSON($1), 4326), " <>
-        "ST_SetSRID(ST_Point($2, $3), 4326)" <>
-      ")",
-      [geojson, lng, lat]
-    ) do
+           "SELECT ST_Contains(" <>
+             "ST_SetSRID(ST_GeomFromGeoJSON($1), 4326), " <>
+             "ST_SetSRID(ST_Point($2, $3), 4326)" <>
+             ")",
+           [geojson, lng, lat]
+         ) do
       {:ok, %{rows: [[result]]}} ->
         result
 
@@ -196,6 +197,7 @@ defmodule LivestokOs.Infrastructure.GeofenceEnforcer do
 
   # Ensure last coordinate matches first (GeoJSON polygon ring must be closed).
   defp close_ring([]), do: []
+
   defp close_ring([first | _] = ring) do
     if List.last(ring) == first, do: ring, else: ring ++ [first]
   end

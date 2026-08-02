@@ -24,7 +24,10 @@ defmodule LivestokOs.Ingest.Downsampler do
 
   def run(retention_days \\ @retention_days) do
     cutoff = DateTime.utc_now() |> DateTime.add(-retention_days * 86_400, :second)
-    Logger.info("Downsampler: rolling up readings older than #{retention_days} days (before #{cutoff})")
+
+    Logger.info(
+      "Downsampler: rolling up readings older than #{retention_days} days (before #{cutoff})"
+    )
 
     summaries = aggregate_readings(cutoff)
     behaviors = aggregate_behaviors(cutoff)
@@ -61,7 +64,11 @@ defmodule LivestokOs.Ingest.Downsampler do
       end)
 
     deleted = delete_old_readings(cutoff)
-    Logger.info("Downsampler: created/updated #{created} summaries, deleted #{deleted} old readings")
+
+    Logger.info(
+      "Downsampler: created/updated #{created} summaries, deleted #{deleted} old readings"
+    )
+
     {:ok, %{summaries: created, deleted: deleted}}
   end
 

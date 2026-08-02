@@ -3,8 +3,10 @@ defmodule LivestokOsWeb.AdminController do
 
   import Ecto.Query
 
-  alias LivestokOs.{CarbonLedger, Repo, Telemetry}
+  alias LivestokOs.{Accounts, CarbonLedger, Gateways, Repo, Telemetry, User}
+  alias LivestokOs.Agent.Audit.AgentAction
   alias LivestokOs.Carbon.CarbonLedgerEntry
+  alias LivestokOs.Infrastructure.LoraGateway
   alias LivestokOs.Inventory
   alias LivestokOs.Operations.Alert
   alias LivestokOs.Telemetry.{Device, SensorReading}
@@ -17,6 +19,60 @@ defmodule LivestokOsWeb.AdminController do
     with :ok <- require_admin(conn) do
       farms = Inventory.list_farms(params)
       json(conn, %{data: Enum.map(farms, &serialize_farm/1)})
+    end
+  end
+
+  @doc "GET /api/admin/users — List platform users (super_admin only)"
+  def list_users(conn, _params) do
+    with :ok <- require_admin(conn) do
+      users =
+        Accounts.list_users()
+        |> Enum.map(fn %User{} = u ->
+          %{
+            id: u.id,
+            email: u.email,
+            name: u.name,
+            role: u.role,
+            farm_id: u.farm_id,
+            inserted_at: u.inserted_at
+          }
+        end)
+
+      json(conn, %{data: users})
+    end
+  end
+
+  @doc "GET /api/admin/agent_actions — Recent Livestock AI tool audit trail"
+  def list_agent_actions(conn, params) do
+    with :ok <- require_admin(conn) do
+      limit =
+        case Integer.parse(to_string(params["limit"] || "100")) do
+          {n, _} when n > 0 and n <= 500 -> n
+          _ -> 100
+        end
+
+      actions =
+        from(a in AgentAction,
+          order_by: [desc: a.inserted_at, desc: a.id],
+          limit: ^limit
+        )
+        |> Repo.all()
+        |> Enum.map(fn a ->
+          %{
+            id: a.id,
+            conversation_id: a.conversation_id,
+            farm_id: a.farm_id,
+            user_id: a.user_id,
+            tool_name: a.tool_name,
+            tier: a.tier,
+            status: a.status,
+            arguments: a.arguments,
+            result: a.result,
+            inserted_at: a.inserted_at
+          }
+        end)
+
+      json(conn, %{data: actions})
     end
   end
 
@@ -53,6 +109,68 @@ defmodule LivestokOsWeb.AdminController do
         }
       })
     end
+  end
+
+  @doc "GET /api/admin/gateways — list LoRaWAN gateways (token hashes never exposed)"
+  def list_gateways(conn, _params) do
+    with :ok <- require_admin(conn) do
+      gateways = Repo.all(from(g in LoraGateway, order_by: [asc: g.gateway_eui]))
+      json(conn, %{data: Enum.map(gateways, &serialize_gateway/1)})
+    end
+  end
+
+  @doc """
+  POST /api/admin/gateways — provision a gateway and issue its auth token.
+  The plaintext token is returned ONCE here and never again.
+  """
+  def provision_gateway(conn, params) do
+    with :ok <- require_admin(conn) do
+      attrs = Map.take(params, ["gateway_eui", "name", "farm_id", "metadata"])
+
+      case Gateways.provision(attrs) do
+        {:ok, gateway, token} ->
+          conn
+          |> put_status(:created)
+          |> json(%{
+            data: Map.put(serialize_gateway(gateway), :auth_token, token),
+            warning: "Store this token now — it cannot be retrieved again."
+          })
+
+        {:error, changeset} ->
+          {:error, changeset}
+      end
+    end
+  end
+
+  @doc "POST /api/admin/gateways/:id/rotate_token — issue a fresh token (old one stops working)"
+  def rotate_gateway_token(conn, %{"id" => id}) do
+    with :ok <- require_admin(conn) do
+      case Repo.get(LoraGateway, id) do
+        nil ->
+          {:error, :not_found}
+
+        gateway ->
+          {:ok, gateway, token} = Gateways.rotate_token(gateway)
+
+          json(conn, %{
+            data: Map.put(serialize_gateway(gateway), :auth_token, token),
+            warning: "Store this token now — it cannot be retrieved again."
+          })
+      end
+    end
+  end
+
+  defp serialize_gateway(%LoraGateway{} = gateway) do
+    %{
+      id: gateway.id,
+      gateway_eui: gateway.gateway_eui,
+      name: gateway.name,
+      farm_id: gateway.farm_id,
+      status: gateway.status,
+      last_seen_at: gateway.last_seen_at,
+      token_issued_at: gateway.token_issued_at,
+      has_token: not is_nil(gateway.auth_token_hash)
+    }
   end
 
   defp require_admin(conn) do

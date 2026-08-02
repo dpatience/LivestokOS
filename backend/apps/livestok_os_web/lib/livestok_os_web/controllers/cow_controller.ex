@@ -8,11 +8,24 @@ defmodule LivestokOsWeb.CowController do
   action_fallback LivestokOsWeb.FallbackController
 
   def index(conn, params) do
+    # Farm scoping: non-admin users only ever see their own herd.
+    params =
+      case conn.assigns[:current_farm_id] do
+        nil -> params
+        farm_id -> Map.put(params, "farm_id", farm_id)
+      end
+
     cows = Inventory.list_cows(params)
     render(conn, :index, cows: cows)
   end
 
   def create(conn, %{"cow" => cow_params}) do
+    cow_params =
+      case conn.assigns[:current_farm_id] do
+        nil -> cow_params
+        farm_id -> Map.put(cow_params, "farm_id", farm_id)
+      end
+
     with {:ok, %Inventory.Cow{} = cow} <- Inventory.create_cow(cow_params) do
       conn
       |> put_status(:created)

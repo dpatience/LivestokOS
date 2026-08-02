@@ -54,6 +54,7 @@ defmodule LivestokOs.DemoSeeds do
     seed_reproduction(pasture_farm, pasture_cows)
     seed_zero_grazing_data(zg_farm, zg_cows)
     seed_ai_demo(pasture_farm, pasture_cows, admin)
+    seed_agent_audit(pasture_farm, owner)
     seed_carbon_ledger(pasture_farm)
 
     print_summary(admin, owner, worker, zg_owner, pasture_farm, zg_farm, pasture_cows, zg_cows)
@@ -138,18 +139,126 @@ defmodule LivestokOs.DemoSeeds do
 
   defp seed_pasture_herd(farm) do
     specs = [
-      %{tag_id: "COW-DEMO-001", name: "Imena", breed: "Ankole", sex: :female, status: "active",
-        birth_date: ~D[2021-03-15], current_state: "grazing", health_score: 92.0},
-      %{tag_id: "COW-DEMO-002", name: "Umutoni", breed: "Holstein", sex: :female, status: "active",
-        birth_date: ~D[2020-08-01], current_state: "ruminating", health_score: 88.0},
-      %{tag_id: "COW-DEMO-003", name: "Keza", breed: "Jersey", sex: :female, status: "active",
-        birth_date: ~D[2022-01-20], current_state: "idle", health_score: 95.0},
-      %{tag_id: "COW-DEMO-004", name: "Muhizi", breed: "Ankole", sex: :male, status: "active",
-        birth_date: ~D[2019-11-10], current_state: "grazing", health_score: 90.0},
-      %{tag_id: "COW-DEMO-005", name: "Amahoro", breed: "Holstein", sex: :female, status: "watch",
-        birth_date: ~D[2020-05-22], current_state: "resting", health_score: 76.0},
-      %{tag_id: "COW-DEMO-006", name: "Inka", breed: "Ankole", sex: :female, status: "active",
-        birth_date: ~D[2023-06-01], current_state: "grazing", health_score: 97.0}
+      %{
+        tag_id: "A412",
+        name: "Willow",
+        breed: "Angus",
+        sex: :female,
+        status: "watch",
+        birth_date: ~D[2022-01-12],
+        current_state: "grazing",
+        health_score: 58.0
+      },
+      %{
+        tag_id: "B203",
+        name: "Marigold",
+        breed: "Hereford",
+        sex: :female,
+        status: "watch",
+        birth_date: ~D[2020-09-04],
+        current_state: "resting",
+        health_score: 74.0
+      },
+      %{
+        tag_id: "C118",
+        name: "Juno",
+        breed: "Jersey",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2023-03-18],
+        current_state: "grazing",
+        health_score: 94.0
+      },
+      %{
+        tag_id: "D045",
+        name: "Rowan",
+        breed: "Angus",
+        sex: :female,
+        status: "watch",
+        birth_date: ~D[2021-05-30],
+        current_state: "ruminating",
+        health_score: 81.0
+      },
+      %{
+        tag_id: "COW-DEMO-001",
+        name: "Imena",
+        breed: "Ankole",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2021-03-15],
+        current_state: "grazing",
+        health_score: 92.0
+      },
+      %{
+        tag_id: "COW-DEMO-002",
+        name: "Umutoni",
+        breed: "Holstein",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2020-08-01],
+        current_state: "ruminating",
+        health_score: 88.0
+      },
+      %{
+        tag_id: "COW-DEMO-003",
+        name: "Keza",
+        breed: "Jersey",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2022-01-20],
+        current_state: "idle",
+        health_score: 95.0
+      },
+      %{
+        tag_id: "COW-DEMO-004",
+        name: "Muhizi",
+        breed: "Ankole",
+        sex: :male,
+        status: "active",
+        birth_date: ~D[2019-11-10],
+        current_state: "grazing",
+        health_score: 90.0
+      },
+      %{
+        tag_id: "COW-DEMO-005",
+        name: "Amahoro",
+        breed: "Holstein",
+        sex: :female,
+        status: "watch",
+        birth_date: ~D[2020-05-22],
+        current_state: "resting",
+        health_score: 76.0
+      },
+      %{
+        tag_id: "COW-DEMO-006",
+        name: "Inka",
+        breed: "Ankole",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2023-06-01],
+        current_state: "grazing",
+        health_score: 97.0
+      },
+      %{
+        tag_id: "E210",
+        name: "Nyota",
+        breed: "Boran",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2022-11-02],
+        current_state: "grazing",
+        health_score: 89.0
+      },
+      %{
+        tag_id: "F077",
+        name: "Zuri",
+        breed: "Sahiwal",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2021-08-19],
+        current_state: "idle",
+        health_score: 91.0
+      }
     ]
 
     Enum.map(specs, &ensure_cow(farm.id, &1))
@@ -157,12 +266,36 @@ defmodule LivestokOs.DemoSeeds do
 
   defp seed_zero_grazing_herd(farm) do
     specs = [
-      %{tag_id: "COW-ZG-001", name: "Baraka", breed: "Holstein", sex: :female, status: "active",
-        birth_date: ~D[2020-02-14], current_state: "ruminating", health_score: 91.0},
-      %{tag_id: "COW-ZG-002", name: "Neema", breed: "Jersey", sex: :female, status: "active",
-        birth_date: ~D[2021-07-08], current_state: "idle", health_score: 89.0},
-      %{tag_id: "COW-ZG-003", name: "Tumaini", breed: "Holstein", sex: :female, status: "active",
-        birth_date: ~D[2019-12-30], current_state: "resting", health_score: 85.0}
+      %{
+        tag_id: "COW-ZG-001",
+        name: "Baraka",
+        breed: "Holstein",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2020-02-14],
+        current_state: "ruminating",
+        health_score: 91.0
+      },
+      %{
+        tag_id: "COW-ZG-002",
+        name: "Neema",
+        breed: "Jersey",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2021-07-08],
+        current_state: "idle",
+        health_score: 89.0
+      },
+      %{
+        tag_id: "COW-ZG-003",
+        name: "Tumaini",
+        breed: "Holstein",
+        sex: :female,
+        status: "active",
+        birth_date: ~D[2019-12-30],
+        current_state: "resting",
+        health_score: 85.0
+      }
     ]
 
     Enum.map(specs, &ensure_cow(farm.id, &1))
@@ -183,13 +316,22 @@ defmodule LivestokOs.DemoSeeds do
   # Paddocks & satellite
   # ---------------------------------------------------------------------------
 
+  # Farm centre near Kigali — polygons are large enough for Google satellite zoom.
+  @farm_center {-1.9441, 30.0619}
+
   defp seed_paddocks(farm) do
-    [
-      {"Paddock A - North Hill", -1.944, 30.061, 180.0},
-      {"Paddock B - Valley", -1.948, 30.066, 150.0},
-      {"Paddock C - East Ridge", -1.941, 30.070, 200.0}
+    {clat, clng} = @farm_center
+
+    specs = [
+      {"North Ridge", rect_poly(clat, clng, 0.004, 0.011, -0.012, -0.002), 0.58, 2},
+      {"East Slope", rect_poly(clat, clng, 0.004, 0.011, 0.0, 0.010), 0.74, 21},
+      {"South Flat", rect_poly(clat, clng, -0.006, 0.002, -0.012, 0.0), 0.62, 6},
+      {"West Gully", rect_poly(clat, clng, -0.014, -0.008, -0.012, -0.004), 0.41, 12},
+      {"River Bend", rect_poly(clat, clng, -0.006, 0.002, 0.002, 0.011), 0.68, 9},
+      {"Acacia Block", rect_poly(clat, clng, -0.014, -0.008, -0.002, 0.008), 0.51, 15}
     ]
-    |> Enum.map(fn {name, lat, lng, radius} ->
+
+    Enum.map(specs, fn {name, coordinates, _ndvi, _rest} ->
       case Repo.get_by(Geofence, name: name, farm_id: farm.id) do
         %Geofence{} = g ->
           g
@@ -201,13 +343,11 @@ defmodule LivestokOs.DemoSeeds do
               name: name,
               enforcement_scope: "keep_in",
               geometry: %{
-                "type" => "circle",
-                "center_lat" => lat,
-                "center_lng" => lng,
-                "radius_m" => radius
+                "type" => "polygon",
+                "coordinates" => coordinates
               },
               is_active: true,
-              description: "Demo paddock for field rotation",
+              description: "Demo paddock for rotation planning and live tracking",
               farm_id: farm.id,
               soil_classification: "volcanic",
               soil_type_factor: 1.1
@@ -219,14 +359,46 @@ defmodule LivestokOs.DemoSeeds do
     end)
   end
 
-  defp seed_ndvi_and_rotations(farm, [paddock_a, paddock_b, paddock_c | _]) do
+  # Polygon rings use [lng, lat] pairs (GeoJSON order).
+  defp rect_poly(clat, clng, d_lat_min, d_lat_max, d_lng_min, d_lng_max) do
+    [
+      [clng + d_lng_min, clat + d_lat_max],
+      [clng + d_lng_max, clat + d_lat_max],
+      [clng + d_lng_max, clat + d_lat_min],
+      [clng + d_lng_min, clat + d_lat_min],
+      [clng + d_lng_min, clat + d_lat_max]
+    ]
+  end
+
+  defp paddock_center(%Geofence{geometry: %{"type" => "polygon", "coordinates" => coords}})
+       when is_list(coords) and coords != [] do
+    pts = Enum.take(coords, max(length(coords) - 1, 1))
+    lngs = Enum.map(pts, &List.first/1)
+    lats = Enum.map(pts, &List.last/1)
+    {Enum.sum(lats) / length(lats), Enum.sum(lngs) / length(lngs)}
+  end
+
+  defp paddock_center(%Geofence{geometry: %{"center_lat" => lat, "center_lng" => lng}}) do
+    {lat, lng}
+  end
+
+  defp paddock_center(_), do: @farm_center
+
+  defp seed_ndvi_and_rotations(farm, paddocks) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    for {paddock, score, days_ago} <- [
-          {paddock_a, 0.68, 2},
-          {paddock_b, 0.42, 1},
-          {paddock_c, 0.55, 3}
-        ] do
+    ndvi_by_name = %{
+      "North Ridge" => {0.58, 2},
+      "East Slope" => {0.74, 21},
+      "South Flat" => {0.62, 6},
+      "West Gully" => {0.41, 12},
+      "River Bend" => {0.68, 9},
+      "Acacia Block" => {0.51, 15}
+    }
+
+    for paddock <- paddocks do
+      {score, days_ago} = Map.get(ndvi_by_name, paddock.name, {0.55, 3})
+
       exists? =
         from(r in NdviReading, where: r.paddock_id == ^paddock.id, limit: 1)
         |> Repo.exists?()
@@ -246,21 +418,24 @@ defmodule LivestokOs.DemoSeeds do
       end
     end
 
+    north = Enum.find(paddocks, &(&1.name == "North Ridge")) || List.first(paddocks)
+    {clat, clng} = paddock_center(north)
+
     unless rotation_exists?(farm.id) do
       ts = DateTime.add(now, -5 * 86_400, :second)
 
       %RotationEvent{}
       |> RotationEvent.changeset(%{
-        paddock_id: paddock_a.id,
+        paddock_id: north.id,
         farm_id: farm.id,
         occurred_at: ts,
-        centroid_lat: -1.944,
-        centroid_lng: 30.061
+        centroid_lat: clat,
+        centroid_lng: clng
       })
       |> Repo.insert!()
     end
 
-    IO.puts("✅ NDVI readings + rotation events")
+    IO.puts("✅ NDVI readings + rotation events (#{length(paddocks)} paddocks)")
   end
 
   defp rotation_exists?(farm_id) do
@@ -271,12 +446,19 @@ defmodule LivestokOs.DemoSeeds do
   # Devices & telemetry
   # ---------------------------------------------------------------------------
 
-  defp seed_devices_and_telemetry(farm, cows, [paddock_a, paddock_b, _paddock_c | _]) do
-    zone_ids = [to_string(paddock_a.id), to_string(paddock_b.id)]
+  defp seed_devices_and_telemetry(farm, cows, paddocks) do
+    grazed =
+      Enum.filter(paddocks, &(&1.name in ["North Ridge", "South Flat", "River Bend", "Acacia Block"]))
+      |> case do
+        [] -> paddocks
+        list -> list
+      end
 
     Enum.with_index(cows, 1)
     |> Enum.each(fn {cow, idx} ->
-      serial = "COLLAR-DEMO-#{String.pad_leading(Integer.to_string(idx), 3, "0")}"
+      serial = "NT-#{String.pad_leading(Integer.to_string(1000 + idx), 4, "0")}"
+      paddock = Enum.at(grazed, rem(idx - 1, length(grazed)))
+      {plat, plng} = paddock_center(paddock)
 
       device =
         case Repo.get_by(Device, serial: serial) do
@@ -288,27 +470,47 @@ defmodule LivestokOs.DemoSeeds do
               %Device{}
               |> Device.changeset(%{
                 serial: serial,
-                hardware_type: "ear_tag",
-                firmware_version: "2.4.1",
+                hardware_type: "collar",
+                firmware_version: "2.7.0",
                 status: "online",
                 last_seen_at: DateTime.utc_now() |> DateTime.truncate(:second),
                 cow_id: cow.id,
                 farm_id: farm.id,
-                metadata: %{"demo" => true}
+                codec: "gps_collar_v1",
+                metadata: %{"demo" => true, "battery_level" => 40 + rem(idx * 17, 55)}
               })
               |> Repo.insert()
 
             d
         end
 
-      seed_sensor_readings(farm, cow, device, Enum.at(zone_ids, rem(idx - 1, 2)))
+      seed_sensor_readings(farm, cow, device, to_string(paddock.id), plat, plng)
       seed_state_logs(farm, cow)
     end)
 
-    IO.puts("✅ Collar devices, sensor readings, state logs")
+    # Farm gateway (unbound)
+    case Repo.get_by(Device, serial: "GW-DEMO-01") do
+      %Device{} ->
+        :ok
+
+      nil ->
+        %Device{}
+        |> Device.changeset(%{
+          serial: "GW-DEMO-01",
+          hardware_type: "gateway",
+          firmware_version: "5.1.4",
+          status: "online",
+          last_seen_at: DateTime.utc_now() |> DateTime.truncate(:second),
+          farm_id: farm.id,
+          metadata: %{"demo" => true, "battery_level" => 100}
+        })
+        |> Repo.insert!()
+    end
+
+    IO.puts("✅ Collar devices, GPS readings, gateway, state logs")
   end
 
-  defp seed_sensor_readings(farm, cow, device, zone_id) do
+  defp seed_sensor_readings(farm, cow, device, zone_id, plat, plng) do
     exists? =
       from(r in SensorReading, where: r.device_id == ^device.id, limit: 1)
       |> Repo.exists?()
@@ -320,7 +522,7 @@ defmodule LivestokOs.DemoSeeds do
 
       for hours_ago <- [0, 2, 6, 12, 24] do
         ts = DateTime.add(now, -hours_ago * 3600, :second)
-        {lat, lng} = jitter_coords(-1.945 + rem(cow.id, 3) * 0.001, 30.062)
+        {lat, lng} = jitter_coords(plat, plng)
 
         %SensorReading{}
         |> SensorReading.changeset(%{
@@ -331,8 +533,8 @@ defmodule LivestokOs.DemoSeeds do
           behavior_label: Enum.random(["grazing", "ruminating", "idle", "resting"]),
           behavior_confidence: 0.85,
           speed_mps: 0.4,
-          battery_level: 78.0 + rem(cow.id, 15),
-          source: "ear_tag",
+          battery_level: 40.0 + rem(cow.id * 7, 55),
+          source: "collar",
           zone_id: zone_id,
           cow_id: cow.id,
           device_id: device.id,
@@ -372,22 +574,66 @@ defmodule LivestokOs.DemoSeeds do
   end
 
   defp jitter_coords(lat, lng) do
-    {lat + :rand.uniform() * 0.002 - 0.001, lng + :rand.uniform() * 0.002 - 0.001}
+    {lat + :rand.uniform() * 0.003 - 0.0015, lng + :rand.uniform() * 0.003 - 0.0015}
   end
 
   # ---------------------------------------------------------------------------
   # Alerts & grazing
   # ---------------------------------------------------------------------------
 
-  defp seed_alerts(farm, cows, [paddock_a, paddock_b, _ | _]) do
+  defp seed_alerts(farm, cows, paddocks) do
     unless alert_demo_exists?(farm.id) do
-      [imena, _umutoni, _keza, _muhizi, amahoro, _inka] = cows
+      willow = Enum.find(cows, &(&1.tag_id == "A412")) || List.first(cows)
+      marigold = Enum.find(cows, &(&1.tag_id == "B203")) || List.first(cows)
+      amahoro = Enum.find(cows, &(&1.tag_id == "COW-DEMO-005")) || List.first(cows)
+      north = Enum.find(paddocks, &(&1.name == "North Ridge"))
+      east = Enum.find(paddocks, &(&1.name == "East Slope"))
+      south = Enum.find(paddocks, &(&1.name == "South Flat"))
 
       alerts = [
         %{
+          type: "geofence_breach",
+          message:
+            "Willow (##{willow.tag_id}) left #{(north && north.name) || "North Ridge"} 6 min ago near the road boundary.",
+          is_resolved: false,
+          severity: "critical",
+          priority: "high",
+          farm_id: farm.id,
+          cow_id: willow.id
+        },
+        %{
+          type: "calving_imminent",
+          message:
+            "Marigold (##{marigold.tag_id}) behavior + temperature pattern indicates calving within 4 hours.",
+          is_resolved: false,
+          severity: "warning",
+          priority: "high",
+          farm_id: farm.id,
+          cow_id: marigold.id
+        },
+        %{
+          type: "heat_stress",
+          message:
+            "Herd core temp trending high on #{(south && south.name) || "South Flat"}. Consider shade rotation.",
+          is_resolved: false,
+          severity: "warning",
+          priority: "medium",
+          farm_id: farm.id,
+          cow_id: nil
+        },
+        %{
+          type: "device_battery_low",
+          message: "Necktag on Rowan reporting low battery — swap during next handling.",
+          is_resolved: false,
+          severity: "info",
+          priority: "low",
+          farm_id: farm.id,
+          cow_id: (Enum.find(cows, &(&1.tag_id == "D045")) || List.first(cows)).id
+        },
+        %{
           type: "grazing_recommendation",
           message:
-            "Paddock B NDVI is 0.42 — consider rotating the herd from North Hill within 48 hours.",
+            "#{(east && east.name) || "East Slope"} NDVI recovered to 0.74 after 21 days rest — ready for rotation.",
           is_resolved: false,
           severity: "info",
           priority: "medium",
@@ -396,30 +642,12 @@ defmodule LivestokOs.DemoSeeds do
         },
         %{
           type: "estrus_proxy",
-          message: "Imena shows elevated activity — possible heat. Worth a visual check today.",
+          message: "Amahoro shows elevated activity — possible heat. Worth a visual check today.",
           is_resolved: false,
           severity: "warning",
           priority: "high",
           farm_id: farm.id,
-          cow_id: imena.id
-        },
-        %{
-          type: "geofence_breach",
-          message: "Amahoro briefly left Paddock A boundary yesterday evening — resolved at gate.",
-          is_resolved: false,
-          severity: "warning",
-          priority: "medium",
-          farm_id: farm.id,
           cow_id: amahoro.id
-        },
-        %{
-          type: "ndvi_lick_block",
-          message: "Paddock B grass recovery is below target — lick block placement recommended.",
-          is_resolved: false,
-          severity: "info",
-          priority: "low",
-          farm_id: farm.id,
-          cow_id: nil
         }
       ]
 
@@ -428,10 +656,12 @@ defmodule LivestokOs.DemoSeeds do
       end)
 
       now = DateTime.utc_now() |> DateTime.truncate(:second)
+      paddock_a = north || List.first(paddocks)
+      paddock_b = east || Enum.at(paddocks, 1) || paddock_a
 
       %GrazingEvent{}
       |> GrazingEvent.changeset(%{
-        cow_id: imena.id,
+        cow_id: willow.id,
         farm_id: farm.id,
         zone_id: to_string(paddock_a.id),
         entered_at: DateTime.add(now, -6 * 3600, :second),
@@ -612,6 +842,76 @@ defmodule LivestokOs.DemoSeeds do
     IO.puts("✅ AI research corpus + confirmed case memory")
   end
 
+  defp seed_agent_audit(farm, owner) do
+    unless agent_actions_table?() do
+      IO.puts("ℹ️  Skipping agent audit seeds (run mix ecto.migrate for agent_actions)")
+    else
+      already? =
+        case Repo.query(
+               "SELECT 1 FROM agent_actions WHERE farm_id = $1 AND conversation_id = $2 LIMIT 1",
+               [farm.id, "seed-demo"]
+             ) do
+          {:ok, %{num_rows: n}} when n > 0 -> true
+          _ -> false
+        end
+
+      unless already? do
+        now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+        Repo.insert_all("agent_actions", [
+          %{
+            conversation_id: "seed-demo",
+            farm_id: farm.id,
+            user_id: owner.id,
+            tool_name: "list_alerts",
+            tier: "read",
+            arguments: %{},
+            result: %{"count" => 4},
+            status: "ok",
+            inserted_at: DateTime.add(now, -3600, :second),
+            updated_at: DateTime.add(now, -3600, :second)
+          },
+          %{
+            conversation_id: "seed-demo",
+            farm_id: farm.id,
+            user_id: owner.id,
+            tool_name: "rotate_paddock",
+            tier: "write",
+            arguments: %{"from" => "North Ridge", "to" => "East Slope"},
+            result: %{"ok" => true},
+            status: "ok",
+            inserted_at: DateTime.add(now, -1800, :second),
+            updated_at: DateTime.add(now, -1800, :second)
+          },
+          %{
+            conversation_id: "seed-demo",
+            farm_id: farm.id,
+            user_id: owner.id,
+            tool_name: "retire_device",
+            tier: "destructive",
+            arguments: %{"serial" => "NT-0187", "reason" => "sold"},
+            result: %{"error" => "device not found"},
+            status: "error",
+            inserted_at: DateTime.add(now, -900, :second),
+            updated_at: DateTime.add(now, -900, :second)
+          }
+        ])
+      end
+
+      IO.puts("✅ Agent audit trail samples")
+    end
+  end
+
+  defp agent_actions_table? do
+    case Repo.query(
+           "SELECT 1 FROM information_schema.tables WHERE table_name = 'agent_actions' LIMIT 1",
+           []
+         ) do
+      {:ok, %{num_rows: n}} when n > 0 -> true
+      _ -> false
+    end
+  end
+
   defp research_exists? do
     from(a in ResearchArticle, limit: 1) |> Repo.exists?()
   end
@@ -662,15 +962,16 @@ defmodule LivestokOs.DemoSeeds do
     FARM APP — pasture demo (#{pasture_farm.name}):
       Owner:    #{owner.email}  / #{@demo_password}
       Worker:   #{worker.email} / #{@demo_password}
-      Cows:     #{length(pasture_cows)} tagged COW-DEMO-001 … 006
-      Paddocks: 3 geofences with NDVI + rotation data
-      Alerts:   4 open alerts for inbox demo
+      Cows:     #{length(pasture_cows)} (incl. Willow A412, Marigold B203)
+      Paddocks: 6 named polygons near Kigali (Google Maps ready)
+      Alerts:   open inbox demo (geofence, calving, heat, grazing)
 
     FARM APP — zero grazing (#{zg_farm.name}):
       Owner:    #{zg_owner.email} / #{@demo_password}
       Cows:     #{length(zg_cows)} tagged COW-ZG-001 … 003
 
-    Vet consult: pick Imena or Amahoro — they have history + a confirmed case pattern.
+    Vet consult: pick Willow, Imena or Amahoro — they have history + case memory.
+    Map: set VITE_GOOGLE_MAPS_API_KEY in herd-oracle-nexus/.env.local
     """)
   end
 end

@@ -130,6 +130,7 @@ defmodule LivestokOs.Operations do
   def list_alerts_for_cow(cow_id) do
     from(a in Alert, where: a.cow_id == ^cow_id and a.is_resolved == false)
     |> Repo.all()
+    |> Enum.map(&Alert.with_severity_score/1)
   end
 
   def list_alerts_for_cows([]), do: %{}
@@ -137,10 +138,11 @@ defmodule LivestokOs.Operations do
   def list_alerts_for_cows(cow_ids) when is_list(cow_ids) do
     from(a in Alert, where: a.cow_id in ^cow_ids and a.is_resolved == false)
     |> Repo.all()
+    |> Enum.map(&Alert.with_severity_score/1)
     |> Enum.group_by(& &1.cow_id)
   end
 
-  def get_alert!(id), do: Repo.get!(Alert, id)
+  def get_alert!(id), do: Alert |> Repo.get!(id) |> Alert.with_severity_score()
 
   def create_alert(attrs \\ %{}) do
     result =
@@ -160,6 +162,8 @@ defmodule LivestokOs.Operations do
           }
         )
 
+        alert = Alert.with_severity_score(alert)
+        broadcast_alert(alert)
         {:ok, alert}
 
       error ->
@@ -167,10 +171,30 @@ defmodule LivestokOs.Operations do
     end
   end
 
+  # Pushes new alerts to Phoenix channels ("farm:<id>" topic). PubSub is
+  # started by the web app; guard so ops-only test runs don't crash.
+  defp broadcast_alert(%Alert{farm_id: nil}), do: :ok
+
+  defp broadcast_alert(%Alert{} = alert) do
+    if Process.whereis(LivestokOs.PubSub) do
+      Phoenix.PubSub.broadcast(
+        LivestokOs.PubSub,
+        "farm:#{alert.farm_id}",
+        {:alert_created, alert}
+      )
+    end
+
+    :ok
+  end
+
   def update_alert(%Alert{} = alert, attrs) do
     alert
     |> Alert.changeset(attrs)
     |> Repo.update()
+    |> case do
+      {:ok, alert} -> {:ok, Alert.with_severity_score(alert)}
+      error -> error
+    end
   end
 
   def delete_alert(%Alert{} = alert) do

@@ -28,8 +28,9 @@ defmodule LivestokOs.Repo.Migrations.CreateAbattoirAndFeedEfficiency do
 
     create index(:feed_efficiency_records, [:cow_id])
     create index(:feed_efficiency_records, [:farm_id])
+
     create index(:feed_efficiency_records, [:farm_id, :feed_efficiency_index],
-      name: :feed_efficiency_farm_rank_idx
-    )
+             name: :feed_efficiency_farm_rank_idx
+           )
   end
 end

@@ -65,12 +65,15 @@ config :phoenix, :plug_init_mode, :runtime
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
 
-# Allow both frontend PWAs during local development and preview:
-# farm-app  — dev :5173, preview :4173
-# admin-app — dev :5174, preview :4174
+# Allow herd-oracle-nexus (farm + admin SPA) during local development and preview.
+# Vite typically binds :5173; Lovable sandbox / alternate ports listed for convenience.
 config :livestok_os_web, :cors_origins, [
   "http://localhost:4173",
   "http://localhost:4174",
   "http://localhost:5173",
-  "http://localhost:5174"
+  "http://localhost:5174",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:5174",
+  "http://localhost:8080",
+  "http://127.0.0.1:8080"
 ]

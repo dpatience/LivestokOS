@@ -15,7 +15,8 @@ defmodule LivestokOsWeb.AlertJSON do
     %{data: data(alert)}
   end
 
-  defp data(%Alert{} = alert) do
+  @doc "Renders one alert as a plain map (also used by FarmChannel pushes)."
+  def data(%Alert{} = alert) do
     %{
       id: alert.id,
       type: alert.type,

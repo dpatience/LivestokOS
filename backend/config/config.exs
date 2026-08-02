@@ -34,8 +34,15 @@ config :livestok_os_ingest, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"@daily", LivestokOs.Ingest.DownsamplerWorker},
+       # Data retention: prune old audit/event logs (02:45 UTC daily)
+       {"45 2 * * *", LivestokOs.Ingest.RetentionWorker},
+       # Chip/gateway fleet health — offline detection, low battery, silent gateways
+       {"0 * * * *", LivestokOs.Ingest.FleetHealthWorker},
        # Herd centroid / rotation detection — runs every 6 hours for pasture farms
        {"0 */6 * * *", LivestokOs.Operations.HerdCentroidWorker},
+       # Satellite fan-out: NDVI (deduped to the ~5-day Sentinel-2 revisit by
+       # NdviJob's unique window) + daily weather per paddock (03:30 UTC)
+       {"30 3 * * *", LivestokOs.Satellite.Scheduler},
 
        # ── AI Research & Proposal Pipeline ────────────────────────────────────
        # Ingests new veterinary research articles weekly (Sunday 02:00 UTC).
@@ -53,6 +60,6 @@ config :livestok_os_ingest, Oban,
      ]},
     Oban.Plugins.Pruner
   ],
-  queues: [downsampling: 1, satellite: 2, research: 1]
+  queues: [downsampling: 1, satellite: 2, research: 1, fleet: 1, maintenance: 1]
 
 import_config "#{config_env()}.exs"

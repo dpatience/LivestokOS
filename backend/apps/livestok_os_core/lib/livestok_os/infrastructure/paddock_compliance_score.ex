@@ -30,7 +30,13 @@ defmodule LivestokOs.Infrastructure.PaddockComplianceScore do
       :actual_rotations,
       :compliance_score
     ])
-    |> validate_required([:paddock_id, :farm_id, :period_start, :period_end, :prescribed_rotations])
+    |> validate_required([
+      :paddock_id,
+      :farm_id,
+      :period_start,
+      :period_end,
+      :prescribed_rotations
+    ])
     |> validate_number(:prescribed_rotations, greater_than: 0)
     |> validate_number(:actual_rotations, greater_than_or_equal_to: 0)
     |> validate_number(:compliance_score, greater_than_or_equal_to: 0.0)

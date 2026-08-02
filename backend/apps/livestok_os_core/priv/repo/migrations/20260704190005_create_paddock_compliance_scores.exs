@@ -16,6 +16,7 @@ defmodule LivestokOs.Repo.Migrations.CreatePaddockComplianceScores do
 
     create index(:paddock_compliance_scores, [:paddock_id])
     create index(:paddock_compliance_scores, [:farm_id])
+
     create index(:paddock_compliance_scores, [:paddock_id, :period_start, :period_end],
              name: :paddock_compliance_period_idx
            )

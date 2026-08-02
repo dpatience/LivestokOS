@@ -46,11 +46,14 @@ defmodule LivestokOs.Operations.Alert do
     "overdue_gestation" => 80,
     "estrus_proxy" => 70,
     "geofence_breach" => 60,
+    "GATEWAY_OFFLINE" => 55,
     "ndvi_lick_block" => 50,
     "HEALTH_RISK" => 45,
     "METHANE_RISK" => 40,
     "shade_water_alert" => 40,
     "OVERGRAZING" => 35,
+    "DEVICE_OFFLINE" => 30,
+    "LOW_BATTERY" => 25,
     "grazing_recommendation" => 20,
     "general_info" => 10
   }

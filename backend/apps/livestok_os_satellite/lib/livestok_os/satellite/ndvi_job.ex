@@ -44,6 +44,7 @@ defmodule LivestokOs.Satellite.NdviJob do
             Logger.warning(
               "[NdviJob] Provider raised #{inspect(e.__struct__)} for paddock #{paddock_id}: #{Exception.message(e)}"
             )
+
             {:error, {:provider_raised, e.__struct__}}
         end
 
@@ -91,7 +92,8 @@ defmodule LivestokOs.Satellite.NdviJob do
   end
 
   defp mark_stale_readings(paddock_id) do
-    stale_cutoff = DateTime.add(DateTime.utc_now(), -NdviReading.stale_after_days() * 86_400, :second)
+    stale_cutoff =
+      DateTime.add(DateTime.utc_now(), -NdviReading.stale_after_days() * 86_400, :second)
 
     Repo.update_all(
       from(r in NdviReading,
@@ -112,9 +114,7 @@ defmodule LivestokOs.Satellite.NdviJob do
 
     case Repo.insert(NdviReading.changeset(%NdviReading{}, attrs)) do
       {:ok, reading} ->
-        Logger.info(
-          "[NdviJob] NDVI #{Float.round(ndvi, 3)} recorded for paddock #{paddock_id}"
-        )
+        Logger.info("[NdviJob] NDVI #{Float.round(ndvi, 3)} recorded for paddock #{paddock_id}")
 
         {:ok, reading}
 
@@ -125,6 +125,10 @@ defmodule LivestokOs.Satellite.NdviJob do
   end
 
   defp provider_module do
-    Application.get_env(:livestok_os_satellite, :provider, LivestokOs.Satellite.MockProvider)
+    Application.get_env(
+      :livestok_os_satellite,
+      :ndvi_provider,
+      Application.get_env(:livestok_os_satellite, :provider, LivestokOs.Satellite.MockProvider)
+    )
   end
 end

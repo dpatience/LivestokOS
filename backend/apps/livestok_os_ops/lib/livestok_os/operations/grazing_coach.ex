@@ -63,7 +63,10 @@ defmodule LivestokOs.Operations.GrazingCoach do
     bms_result =
       if Inventory.feature_enabled?(farm, :bms_climate_control) do
         {:bms_command,
-         create_heat_stress_alert(cow_id, farm.id, "bms_command",
+         create_heat_stress_alert(
+           cow_id,
+           farm.id,
+           "bms_command",
            "Heat stress: trigger fan/misting BMS command"
          )}
       else
@@ -78,7 +81,10 @@ defmodule LivestokOs.Operations.GrazingCoach do
     if mode == :mixed do
       shade_result =
         {:shade_water_alert,
-         create_heat_stress_alert(cow_id, farm.id, "shade_water_alert",
+         create_heat_stress_alert(
+           cow_id,
+           farm.id,
+           "shade_water_alert",
            "Heat stress: ensure shade and water access"
          )}
 
@@ -91,7 +97,10 @@ defmodule LivestokOs.Operations.GrazingCoach do
   defp dispatch_heat_stress_alerts(cow_id, %Farm{grazing_mode: :pasture} = farm) do
     result =
       {:shade_water_alert,
-       create_heat_stress_alert(cow_id, farm.id, "shade_water_alert",
+       create_heat_stress_alert(
+         cow_id,
+         farm.id,
+         "shade_water_alert",
          "Heat stress: ensure shade and water access"
        )}
 
@@ -245,11 +254,20 @@ defmodule LivestokOs.Operations.GrazingCoach do
   # Approximate centroid: use first polygon coordinate or default to origin.
   # TODO: replace with PostGIS ST_Centroid when geometry is a native PostGIS type.
   defp centroid_approx(%{"type" => "polygon", "coordinates" => [[lng, lat] | _]}), do: {lat, lng}
-  defp centroid_approx(%{"type" => "circle", "center_lat" => lat, "center_lng" => lng}), do: {lat, lng}
-  defp centroid_approx(%{"type" => "rectangle", "min_lat" => min_lat, "max_lat" => max_lat,
-                         "min_lng" => min_lng, "max_lng" => max_lng}) do
+
+  defp centroid_approx(%{"type" => "circle", "center_lat" => lat, "center_lng" => lng}),
+    do: {lat, lng}
+
+  defp centroid_approx(%{
+         "type" => "rectangle",
+         "min_lat" => min_lat,
+         "max_lat" => max_lat,
+         "min_lng" => min_lng,
+         "max_lng" => max_lng
+       }) do
     {(min_lat + max_lat) / 2.0, (min_lng + max_lng) / 2.0}
   end
+
   defp centroid_approx(_), do: {0.0, 0.0}
 
   defp recent_alert_exists?(cow_id, type) do

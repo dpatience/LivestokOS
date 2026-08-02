@@ -80,7 +80,9 @@ defmodule LivestokOs.AI.GrazingCoachTest do
   describe "recommend/1" do
     test "zero_grazing farm returns feature_disabled" do
       farm = create_farm(%{grazing_mode: :zero_grazing})
-      assert {:ok, %{recommendations: [], reason: :feature_disabled}} = GrazingCoach.recommend(farm.id)
+
+      assert {:ok, %{recommendations: [], reason: :feature_disabled}} =
+               GrazingCoach.recommend(farm.id)
     end
 
     test "all NDVI stale returns all_ndvi_stale" do

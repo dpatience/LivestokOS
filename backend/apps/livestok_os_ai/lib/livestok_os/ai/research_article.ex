@@ -23,7 +23,15 @@ defmodule LivestokOs.AI.ResearchArticle do
   @doc false
   def changeset(article, attrs) do
     article
-    |> cast(attrs, [:title, :authors, :source, :url, :published_date, :abstract_summary, :embedding])
+    |> cast(attrs, [
+      :title,
+      :authors,
+      :source,
+      :url,
+      :published_date,
+      :abstract_summary,
+      :embedding
+    ])
     |> validate_required([:title])
   end
 end
