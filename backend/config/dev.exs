@@ -66,7 +66,7 @@ config :phoenix, :plug_init_mode, :runtime
 config :swoosh, :api_client, false
 
 # Allow herd-oracle-nexus (farm + admin SPA) during local development and preview.
-# Vite typically binds :5173; Lovable sandbox / alternate ports listed for convenience.
+# Vite typically binds :5173; alternate local ports are listed for convenience.
 config :livestok_os_web, :cors_origins, [
   "http://localhost:4173",
   "http://localhost:4174",

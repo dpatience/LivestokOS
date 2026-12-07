@@ -1,0 +1,17 @@
+# LivestokOS
+
+> LivestokOS is a production livestock farm operations platform from Nyxarith. It brings available herd, paddock, grazing and field-record information together to support operational decisions. Human operators remain responsible for farm decisions.
+
+## Product pages
+
+- [Home](https://livestockos.nyxarith.com/): Overview of LivestokOS and its production availability.
+- [Platform](https://livestockos.nyxarith.com/platform/): Platform purpose, capabilities and deployment-dependent boundaries.
+- [How it works](https://livestockos.nyxarith.com/how-it-works/): How farm data becomes reviewable operational guidance.
+- [Why LivestokOS](https://livestockos.nyxarith.com/why-livestockos/): Product rationale and field-first design principles.
+- [Contact](https://livestockos.nyxarith.com/contact/): Discussion, deployment guidance and product-update information.
+
+## Contact
+
+- Email: livestockos@nyxarith.com
+
+LivestokOS context briefings are not veterinary diagnoses. Capabilities depend on configured data sources, equipment and connectivity. Use of LivestokOS includes access to updates when product upgrades are released.
