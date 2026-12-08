@@ -15,7 +15,7 @@
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/herd-monitoring.jpg</image:loc>
       <image:title>LivestokOS herd monitoring</image:title>
-      <image:caption>Illustration of cattle and connected herd activity</image:caption>
+      <image:caption>Cattle grazing across a broad green pasture beneath a cloudy sky</image:caption>
     </image:image>
   </url>
   <url>
@@ -23,17 +23,17 @@
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/herd-monitoring.jpg</image:loc>
       <image:title>Herd monitoring</image:title>
-      <image:caption>Illustrated livestock herd and location context</image:caption>
+      <image:caption>Cattle grazing across a broad green pasture</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/field-operator.jpg</image:loc>
       <image:title>LivestokOS field operator workflow</image:title>
-      <image:caption>Illustration of a field operator reviewing farm information</image:caption>
+      <image:caption>Farm worker holding a tablet by a field fence</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/paddock-insights.jpg</image:loc>
       <image:title>LivestokOS paddock insights</image:title>
-      <image:caption>Illustrated farm map with paddocks and recovery context</image:caption>
+      <image:caption>Aerial view of green farm fields divided by stone walls and tracks</image:caption>
     </image:image>
   </url>
   <url>
@@ -41,7 +41,7 @@
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/field-operator.jpg</image:loc>
       <image:title>Field team workflow</image:title>
-      <image:caption>Illustration of a farm operator reviewing information outdoors</image:caption>
+      <image:caption>Farm worker holding a tablet outdoors</image:caption>
     </image:image>
   </url>
   <url>
@@ -49,7 +49,7 @@
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/herd-monitoring.jpg</image:loc>
       <image:title>Livestock farm operations</image:title>
-      <image:caption>Illustration representing herd activity and farm context</image:caption>
+      <image:caption>Cattle grazing in a green pasture</image:caption>
     </image:image>
   </url>
   <url>
@@ -57,7 +57,7 @@
     <image:image>
       <image:loc>https://livestockos.nyxarith.com/assets/field-operator.jpg</image:loc>
       <image:title>LivestokOS field operations</image:title>
-      <image:caption>Illustration representing field-team use of LivestokOS</image:caption>
+      <image:caption>Farm worker holding a tablet by a field fence</image:caption>
     </image:image>
   </url>
 </urlset>
