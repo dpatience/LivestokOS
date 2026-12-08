@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#b9dbe0"/>
+      <stop offset="1" stop-color="#f3e7c8"/>
+    </linearGradient>
+    <linearGradient id="field" x2="0" y2="1">
+      <stop stop-color="#91ad62"/>
+      <stop offset="1" stop-color="#456846"/>
+    </linearGradient>
+    <linearGradient id="cow" x2="0" y2="1">
+      <stop stop-color="#46504a"/>
+      <stop offset="1" stop-color="#1f302a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="970" cy="145" r="67" fill="#f3c86d" opacity=".82"/>
+  <path d="M0 372 122 292l135 67 136-123 170 120 135-98 158 114 150-98 194 117v177H0z" fill="#90aa86"/>
+  <path d="M0 435c190-75 323-49 470 2s291 51 441-10 206-52 289-15v388H0z" fill="#6e9466"/>
+  <path d="M0 506c161-74 345-66 486-9s295 69 432 15 199-78 282-48v336H0z" fill="url(#field)"/>
+  <path d="M0 655c242-59 382-19 557 10s366-9 643-90v225H0z" fill="#365d43"/>
+  <path d="M54 550c215 38 346 103 501 141m84-183c160 55 320 79 486 92" fill="none" stroke="#bfd09a" stroke-linecap="round" stroke-width="8" opacity=".48"/>
+  <g fill="#e2ecbb" opacity=".75">
+    <path d="M89 631q18-37 33 0-19-9-33 0Zm68 25q13-33 28 0-14-8-28 0Zm833-44q18-40 34 0-20-10-34 0Zm89 43q12-31 26 0-13-7-26 0Z"/>
+  </g>
+  <g transform="translate(176 394)">
+    <path d="M34 73q8-46 60-50h111q35 4 41 36l-9 66H30z" fill="url(#cow)"/>
+    <path d="M212 63q23-16 46-3l29 31-8 39-39 4-23-23z" fill="#39443e"/>
+    <path d="m222 60 8-20 21 14m6 5 18-12 9 20" fill="#39443e"/>
+    <path d="m61 117-4 58m42-57 2 58m87-58-2 57m37-56 7 55" stroke="#283832" stroke-linecap="round" stroke-width="15"/>
+    <path d="M36 79 9 55 7 18" fill="none" stroke="#283832" stroke-linecap="round" stroke-width="8"/>
+    <circle cx="264" cy="82" r="4" fill="#f5e8ce"/>
+    <path d="M82 34q31 1 43 39-37 12-55-16zm71 2q30-10 47 17-28 21-55 2z" fill="#d9dfd7" opacity=".94"/>
+  </g>
+  <g transform="translate(604 475) scale(.66)">
+    <path d="M34 73q8-46 60-50h111q35 4 41 36l-9 66H30z" fill="url(#cow)"/>
+    <path d="M212 63q23-16 46-3l29 31-8 39-39 4-23-23z" fill="#39443e"/>
+    <path d="m222 60 8-20 21 14m6 5 18-12 9 20" fill="#39443e"/>
+    <path d="m61 117-4 58m42-57 2 58m87-58-2 57m37-56 7 55" stroke="#283832" stroke-linecap="round" stroke-width="15"/>
+    <path d="M36 79 9 55 7 18" fill="none" stroke="#283832" stroke-linecap="round" stroke-width="8"/>
+    <circle cx="264" cy="82" r="4" fill="#f5e8ce"/>
+    <path d="M82 34q31 1 43 39-37 12-55-16zm71 2q30-10 47 17-28 21-55 2z" fill="#d9dfd7" opacity=".94"/>
+  </g>
+  <g fill="none" stroke="#fff9df" stroke-width="3" opacity=".82">
+    <path d="M351 285 465 245l111 50 117-40 126 58"/>
+    <circle cx="351" cy="285" r="8" fill="#efb647"/>
+    <circle cx="465" cy="245" r="8" fill="#efb647"/>
+    <circle cx="576" cy="295" r="8" fill="#efb647"/>
+    <circle cx="693" cy="255" r="8" fill="#efb647"/>
+    <circle cx="819" cy="313" r="8" fill="#efb647"/>
+  </g>
+  <rect x="36" y="36" width="298" height="48" rx="24" fill="#fffefa" opacity=".9"/>
+  <circle cx="66" cy="60" r="7" fill="#155d49"/>
+  <text x="86" y="68" fill="#173a30" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="2">LIVESTOCK OPERATIONS</text>
+</svg>

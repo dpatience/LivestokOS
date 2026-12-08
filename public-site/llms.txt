@@ -15,3 +15,13 @@
 - Email: livestockos@nyxarith.com
 
 LivestokOS context briefings are not veterinary diagnoses. Capabilities depend on configured data sources, equipment and connectivity. Use of LivestokOS includes access to updates when product upgrades are released.
+
+## Brand and product imagery
+
+- [LivestokOS app icon](https://livestockos.nyxarith.com/assets/pwa-512.png): existing LivestokOS PWA branding.
+- [LivestokOS AI mark](https://livestockos.nyxarith.com/assets/livestock-ai-mark.png): existing LivestokOS product mark.
+- [Herd monitoring visual](https://livestockos.nyxarith.com/assets/herd-monitoring.jpg): illustrated herd and location context.
+- [Field operator visual](https://livestockos.nyxarith.com/assets/field-operator.jpg): illustrated field-team workflow.
+- [Paddock insights visual](https://livestockos.nyxarith.com/assets/paddock-insights.jpg): illustrated map and grazing context.
+
+The three platform visuals are original illustrations, not photographs of customer farms or live product data. Image alternatives and page context are provided in the HTML pages and image sitemap.

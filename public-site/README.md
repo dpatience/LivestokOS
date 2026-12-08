@@ -10,3 +10,7 @@ index routing enabled so public URLs do not expose `.html` extensions.
 
 The canonical URLs, sitemap and crawler files use `https://livestockos.nyxarith.com`.
 Update them together if the public domain changes.
+
+The PWA icon and AI mark are copied from the existing LivestokOS frontend.
+Original platform illustrations are in `assets/visuals/`; their optimized JPEG
+exports are referenced by the HTML pages, Open Graph metadata and image sitemap.

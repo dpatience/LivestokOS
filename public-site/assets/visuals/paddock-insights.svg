@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="land" x2="0" y2="1">
+      <stop stop-color="#d8e6c6"/>
+      <stop offset="1" stop-color="#8eae76"/>
+    </linearGradient>
+    <linearGradient id="panel" x2="0" y2="1">
+      <stop stop-color="#fffefa"/>
+      <stop offset="1" stop-color="#f3f5ea"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="#e9eee2"/>
+  <rect x="34" y="34" width="1132" height="732" rx="28" fill="url(#panel)" stroke="#d3ddce" stroke-width="3"/>
+  <rect x="34" y="34" width="1132" height="86" rx="28" fill="#155d49"/>
+  <path d="M34 92h1132v28H34z" fill="#155d49"/>
+  <circle cx="83" cy="76" r="19" fill="#efb647"/>
+  <path d="M76 77h14m-7-7v14" stroke="#173a30" stroke-linecap="round" stroke-width="4"/>
+  <text x="119" y="84" fill="#fffefa" font-family="Arial,sans-serif" font-size="26" font-weight="700">Farm overview</text>
+  <text x="969" y="82" fill="#dceadd" font-family="Arial,sans-serif" font-size="16" font-weight="600">PADDOCK RECOVERY</text>
+  <g transform="translate(74 158)">
+    <rect width="678" height="534" rx="20" fill="url(#land)" stroke="#ced9c7" stroke-width="2"/>
+    <path d="M18 146 170 36l155 52-28 132-195 31z" fill="#83a969" stroke="#fffefa" stroke-width="7"/>
+    <path d="m170 36 237-17 63 140-173 61 28-132z" fill="#b0bf72" stroke="#fffefa" stroke-width="7"/>
+    <path d="m407 19 246 65-42 181-141-106z" fill="#d0bd70" stroke="#fffefa" stroke-width="7"/>
+    <path d="m30 251 195-31 117 140-135 163-187-88z" fill="#b5c77d" stroke="#fffefa" stroke-width="7"/>
+    <path d="m225 220 173-61 141 106-45 153-252-58z" fill="#d6cd83" stroke="#fffefa" stroke-width="7"/>
+    <path d="m539 265 72-181 54 14v271l-171 49z" fill="#8ea967" stroke="#fffefa" stroke-width="7"/>
+    <path d="m20 435 187 88 135-163 252 58-38 94H22z" fill="#789c66" stroke="#fffefa" stroke-width="7"/>
+    <path d="M97 346c112-58 174-84 254-112s119-39 185-31" fill="none" stroke="#fffefa" stroke-dasharray="13 14" stroke-linecap="round" stroke-width="5" opacity=".9"/>
+    <path d="m97 346 73 21m181-133 19 78m166-109 52 59" fill="none" stroke="#155d49" stroke-linecap="round" stroke-width="6"/>
+    <g fill="#efb647" stroke="#fffefa" stroke-width="6">
+      <circle cx="97" cy="346" r="13"/>
+      <circle cx="351" cy="234" r="13"/>
+      <circle cx="536" cy="203" r="13"/>
+      <circle cx="170" cy="367" r="9"/>
+      <circle cx="370" cy="312" r="9"/>
+      <circle cx="588" cy="262" r="9"/>
+    </g>
+    <rect x="24" y="24" width="156" height="44" rx="22" fill="#fffefa" opacity=".95"/>
+    <circle cx="48" cy="46" r="6" fill="#155d49"/>
+    <text x="64" y="52" fill="#173a30" font-family="Arial,sans-serif" font-size="15" font-weight="700">NORTH PADDOCK</text>
+  </g>
+  <g transform="translate(788 160)">
+    <rect width="338" height="532" rx="20" fill="#f7f7ef" stroke="#dce4d8" stroke-width="2"/>
+    <text x="28" y="53" fill="#173a30" font-family="Arial,sans-serif" font-size="20" font-weight="700">Paddock summary</text>
+    <text x="28" y="91" fill="#62766a" font-family="Arial,sans-serif" font-size="14">Illustrative farm information</text>
+    <rect x="25" y="118" width="288" height="110" rx="14" fill="#e6efdf"/>
+    <text x="45" y="153" fill="#486257" font-family="Arial,sans-serif" font-size="15" font-weight="600">RECOVERY TREND</text>
+    <path d="m45 200 44-17 43 6 45-37 44 14 46-30" fill="none" stroke="#155d49" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+    <g fill="#efb647">
+      <circle cx="89" cy="183" r="5"/><circle cx="132" cy="189" r="5"/><circle cx="177" cy="152" r="5"/><circle cx="221" cy="166" r="5"/><circle cx="267" cy="136" r="5"/>
+    </g>
+    <rect x="25" y="251" width="288" height="92" rx="14" fill="#fffefa" stroke="#dce4d8"/>
+    <circle cx="58" cy="297" r="17" fill="#efb647" opacity=".35"/>
+    <path d="m50 298 6 6 12-15" fill="none" stroke="#155d49" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/>
+    <text x="89" y="290" fill="#173a30" font-family="Arial,sans-serif" font-size="16" font-weight="700">Review rotation</text>
+    <text x="89" y="316" fill="#62766a" font-family="Arial,sans-serif" font-size="13">Check available field context</text>
+    <rect x="25" y="365" width="288" height="130" rx="14" fill="#155d49"/>
+    <text x="48" y="404" fill="#efc86c" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1">OPERATOR ACTION</text>
+    <text x="48" y="439" fill="#fffefa" font-family="Arial,sans-serif" font-size="21" font-weight="700">Review before moving</text>
+    <text x="48" y="469" fill="#dceadd" font-family="Arial,sans-serif" font-size="14">People make the final decision.</text>
+  </g>
+</svg>

@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /assets/pwa-512.png
+Allow: /assets/livestock-ai-mark.png
+Allow: /assets/herd-monitoring.jpg
+Allow: /assets/field-operator.jpg
+Allow: /assets/paddock-insights.jpg
 
 Sitemap: https://livestockos.nyxarith.com/sitemap.xml

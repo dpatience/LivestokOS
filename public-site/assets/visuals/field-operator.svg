@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#c5e1e4"/>
+      <stop offset="1" stop-color="#f2e7ca"/>
+    </linearGradient>
+    <linearGradient id="grass" x2="0" y2="1">
+      <stop stop-color="#91ad67"/>
+      <stop offset="1" stop-color="#486843"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="997" cy="155" r="60" fill="#f1c56c"/>
+  <path d="m0 377 161-79 159 56 149-97 178 102 160-85 177 89 216-64v208H0z" fill="#8da885"/>
+  <path d="M0 450q190-83 360-10t328 4 310-2 202-17v375H0z" fill="#709260"/>
+  <path d="M0 552q204-73 405-1t355 13 440-57v293H0z" fill="url(#grass)"/>
+  <path d="M745 421q90 34 182 24 95-10 174-44" fill="none" stroke="#e4d7a2" stroke-width="8" opacity=".75"/>
+  <g transform="translate(808 405) scale(.58)">
+    <path d="M34 73q8-46 60-50h111q35 4 41 36l-9 66H30z" fill="#37443e"/>
+    <path d="M212 63q23-16 46-3l29 31-8 39-39 4-23-23z" fill="#39443e"/>
+    <path d="m61 117-4 58m42-57 2 58m87-58-2 57m37-56 7 55" stroke="#283832" stroke-linecap="round" stroke-width="15"/>
+    <path d="M82 34q31 1 43 39-37 12-55-16z" fill="#d9dfd7"/>
+  </g>
+  <path d="M0 604h1200" fill="none" stroke="#e6d9a8" stroke-width="5" opacity=".8"/>
+  <path d="M0 651h1200" fill="none" stroke="#e6d9a8" stroke-width="4" opacity=".65"/>
+  <g fill="#755b3b">
+    <rect x="88" y="574" width="16" height="131" rx="5"/>
+    <rect x="273" y="572" width="16" height="133" rx="5"/>
+    <rect x="458" y="569" width="16" height="136" rx="5"/>
+  </g>
+  <g transform="translate(325 255)">
+    <path d="M115 95q47-46 104-18l49 66-29 102-115 8-43-91z" fill="#284c3c"/>
+    <path d="m123 105-76 75 37 39 85-54" fill="#bd8762"/>
+    <path d="m209 111 53 73-25 43-59-62" fill="#bd8762"/>
+    <path d="m121 237-14 186 52 6 46-176m46-1 35 175 51-6-4-190" fill="#37483f"/>
+    <path d="m159 423-47 104h63l42-99m67 1 36 98h63l-54-106" fill="#3c4239"/>
+    <path d="M143 55q12-60 74-56 62 6 58 68l-20 53-92-9z" fill="#b87953"/>
+    <path d="M132 45q9-71 83-71 66 0 75 64l-12 18q-32-37-71-34-31 2-59 35z" fill="#33362f"/>
+    <path d="M164 60q20 16 41 3" fill="none" stroke="#70452f" stroke-linecap="round" stroke-width="5"/>
+    <path d="m279 182 70 29-8 104-71-23z" fill="#263e35"/>
+    <rect x="264" y="169" width="87" height="132" rx="12" transform="rotate(8 264 169)" fill="#173a30" stroke="#efb647" stroke-width="5"/>
+    <rect x="278" y="185" width="59" height="88" rx="5" transform="rotate(8 278 185)" fill="#dceadd"/>
+    <path d="m289 217 11 11 23-25m-29 47h29" fill="none" stroke="#155d49" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  </g>
+  <rect x="36" y="36" width="266" height="48" rx="24" fill="#fffefa" opacity=".92"/>
+  <circle cx="66" cy="60" r="7" fill="#155d49"/>
+  <text x="86" y="68" fill="#173a30" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="2">FIELD TEAM WORKFLOW</text>
+</svg>
